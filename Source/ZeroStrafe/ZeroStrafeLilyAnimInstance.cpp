@@ -10,6 +10,7 @@
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
+#include "AnimationRuntime.h"
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMeshSocket.h"
@@ -34,7 +35,8 @@ namespace
 
 	void ApplyDefaultHairPhysics(FAnimNode_KawaiiPhysics& Node)
 	{
-		Node.DummyBoneLength = 6.0f;
+		Node.BoneForwardAxis = EBoneForwardAxis::Y_Negative;
+		Node.DummyBoneLength = 4.0f;
 		Node.TargetFramerate = 60;
 		Node.TeleportDistanceThreshold = 150.0f;
 		Node.TeleportRotationThreshold = 60.0f;
@@ -48,7 +50,9 @@ namespace
 
 	void ApplyDefaultSkirtPhysics(FAnimNode_KawaiiPhysics& Node)
 	{
-		Node.DummyBoneLength = 6.0f;
+		Node.BoneForwardAxis = EBoneForwardAxis::Y_Negative;
+		Node.DummyBoneLength = 4.0f;
+		// スカート 20 链每段已约 3 cm（小于碰撞半径 3.5 cm），无需额外 BoneSubdivisionCount
 		Node.TargetFramerate = 60;
 		Node.TeleportDistanceThreshold = 150.0f;
 		Node.TeleportRotationThreshold = 60.0f;
@@ -58,6 +62,69 @@ namespace
 		Node.PhysicsSettings.WorldDampingRotation = 0.84f;
 		Node.PhysicsSettings.Radius = 3.5f;
 		Node.PhysicsSettings.LimitAngle = 42.0f;
+	}
+
+	void AddSphereLimitIfPresent(
+		TArray<FSphericalLimit>& Limits,
+		const FReferenceSkeleton& RefSkel,
+		const TCHAR* BoneName,
+		const FVector& OffsetLoc,
+		float Radius)
+	{
+		if (RefSkel.FindBoneIndex(BoneName) == INDEX_NONE)
+		{
+			return;
+		}
+		FSphericalLimit Limit;
+		Limit.DrivingBone.BoneName = FName(BoneName);
+		Limit.OffsetLocation = OffsetLoc;
+		Limit.Radius = Radius;
+		Limit.LimitType = ESphericalLimitType::Outer;
+		Limits.Add(Limit);
+	}
+
+	void AddCapsuleLimitIfPresent(
+		TArray<FCapsuleLimit>& Limits,
+		const FReferenceSkeleton& RefSkel,
+		const TCHAR* BoneName,
+		const FVector& OffsetLoc,
+		const FRotator& OffsetRot,
+		float Radius,
+		float Length)
+	{
+		if (RefSkel.FindBoneIndex(BoneName) == INDEX_NONE)
+		{
+			return;
+		}
+		FCapsuleLimit Limit;
+		Limit.DrivingBone.BoneName = FName(BoneName);
+		Limit.OffsetLocation = OffsetLoc;
+		Limit.OffsetRotation = OffsetRot;
+		Limit.Radius = Radius;
+		Limit.Length = Length;
+		Limits.Add(Limit);
+	}
+
+	void PopulateHairBodyLimits(FAnimNode_KawaiiPhysics& Node, const FReferenceSkeleton& RefSkel)
+	{
+		Node.SphericalLimits.Reset();
+		Node.CapsuleLimits.Reset();
+		// 頭/首/上半身1/上半身2 均沿局部 -Y 向上延伸，球心按骨段中心微调
+		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("頭"), FVector(0.f, -8.f, 0.f), 11.5f);
+		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("首"), FVector(0.f, -4.f, 0.f), 6.5f);
+		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("上半身1"), FVector(0.f, -6.f, 0.f), 12.0f);
+		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("上半身2"), FVector(0.f, -4.f, 0.f), 11.0f);
+	}
+
+	void PopulateSkirtBodyLimits(FAnimNode_KawaiiPhysics& Node, const FReferenceSkeleton& RefSkel)
+	{
+		Node.SphericalLimits.Reset();
+		Node.CapsuleLimits.Reset();
+		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("腰"), FVector::ZeroVector, 10.5f);
+		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("下半身"), FVector::ZeroVector, 11.5f);
+		// 足D_L / 足D_R 沿局部 +Y 向下延伸约 41 cm；FCapsuleLimit 沿局部 Z 轴拉伸，绕 X 旋 90° 对齐 +Y
+		AddCapsuleLimitIfPresent(Node.CapsuleLimits, RefSkel, TEXT("足D_L"), FVector(0.f, 20.5f, 0.f), FRotator(0.f, 0.f, 90.f), 7.5f, 34.f);
+		AddCapsuleLimitIfPresent(Node.CapsuleLimits, RefSkel, TEXT("足D_R"), FVector(0.f, 20.5f, 0.f), FRotator(0.f, 0.f, 90.f), 7.5f, 34.f);
 	}
 
 	bool PopulateRootBones(FAnimNode_KawaiiPhysics& Node, const TArray<FName>& Roots)
@@ -307,6 +374,8 @@ void FZeroStrafeLilyAnimInstanceProxy::ConfigurePhysicsNodes(const FBoneContaine
 
 		ApplyDefaultHairPhysics(HairPhysicsNode);
 		ApplyDefaultSkirtPhysics(SkirtPhysicsNode);
+		PopulateHairBodyLimits(HairPhysicsNode, RefSkel);
+		PopulateSkirtBodyLimits(SkirtPhysicsNode, RefSkel);
 		bHairPhysicsReady = PopulateRootBones(HairPhysicsNode, HairRoots);
 		bSkirtPhysicsReady = PopulateRootBones(SkirtPhysicsNode, SkirtRoots);
 
@@ -461,6 +530,8 @@ bool FZeroStrafeLilyAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	}
 
 	// 上半身动作叠加（换弹 / 受击 / 开火）
+	// 重要：Lily_MM_Rifle_Fire 与 Lily_MM_HitReact_Front_Med_01 是 Additive 增量动画（未变化缩放增量为 0），
+	// 必须走 FAnimationRuntime::AccumulateAdditivePose，禁止直接与基础姿态做 Scale 线性插值，否则上半身会坍缩归零。
 	float ActionTime = 0.f;
 	float ActionAlpha = 0.f;
 	if (const UAnimSequence* ActionSeq = SelectUpperBodyAction(ActionTime, ActionAlpha))
@@ -476,18 +547,41 @@ bool FZeroStrafeLilyAnimInstanceProxy::Evaluate(FPoseContext& Output)
 			ActionSeq->GetAnimationPose(ActionPoseData, FAnimExtractContext(static_cast<double>(ActionTime), false));
 
 			const int32 NumBones = Output.Pose.GetNumBones();
-			for (int32 i = 0; i < NumBones; ++i)
+			if (ActionSeq->IsValidAdditive())
 			{
-				if (!UpperBodyMask[i])
+				const FTransform AdditiveIdentity(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
+				for (int32 i = 0; i < NumBones; ++i)
 				{
-					continue;
+					const FCompactPoseBoneIndex BoneIdx(i);
+					if (!UpperBodyMask[i])
+					{
+						ActionPose[BoneIdx] = AdditiveIdentity;
+					}
+					else
+					{
+						// 增量动画不改动骨骼缩放，防止异常缩放分量传递到武器挂点
+						ActionPose[BoneIdx].SetScale3D(FVector::ZeroVector);
+					}
 				}
-				const FCompactPoseBoneIndex BoneIdx(i);
-				FTransform& Dst = Output.Pose[BoneIdx];
-				const FTransform& Src = ActionPose[BoneIdx];
-				Dst.SetTranslation(FMath::Lerp(Dst.GetTranslation(), Src.GetTranslation(), ActionAlpha));
-				Dst.SetRotation(FQuat::FastLerp(Dst.GetRotation(), Src.GetRotation(), ActionAlpha).GetNormalized());
-				Dst.SetScale3D(FMath::Lerp(Dst.GetScale3D(), Src.GetScale3D(), ActionAlpha));
+				FAnimationPoseData BasePoseData(Output);
+				FAnimationRuntime::AccumulateAdditivePose(BasePoseData, ActionPoseData, ActionAlpha, ActionSeq->GetAdditiveAnimType());
+				Output.Pose.NormalizeRotations();
+			}
+			else
+			{
+				for (int32 i = 0; i < NumBones; ++i)
+				{
+					if (!UpperBodyMask[i])
+					{
+						continue;
+					}
+					const FCompactPoseBoneIndex BoneIdx(i);
+					FTransform& Dst = Output.Pose[BoneIdx];
+					const FTransform& Src = ActionPose[BoneIdx];
+					Dst.SetTranslation(FMath::Lerp(Dst.GetTranslation(), Src.GetTranslation(), ActionAlpha));
+					Dst.SetRotation(FQuat::FastLerp(Dst.GetRotation(), Src.GetRotation(), ActionAlpha).GetNormalized());
+					// 绝对姿态动作叠加（如换弹）保持基础姿态骨骼缩放，防止单帧零缩放污染骨骼链
+				}
 			}
 		}
 	}

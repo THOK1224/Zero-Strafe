@@ -651,4 +651,5 @@ def main():
     print("=== setup_v02_rig_and_arena.py DONE ===")
 
 
-if __name__ == "__
+if __name__ == "__main__":
+    main()

@@ -6,9 +6,9 @@
 
 ## HANDOFF: Antigravity
 
-1. **当前进度**：MVP（`Lvl_MVPArena`）已 100% 自动化装配就绪（原生 `UZeroStrafeLilyAnimInstance` + `WeaponSocket` + 14 头发/20 裙摆 `KawaiiPhysics` 链，NullRHI 全绿），待用户测试反馈；下一阶段 **V0.3（开放可扩展赛博立体城寨 `Sector-01` + 轻大世界探索）** 已写入 `docs/SPEC.md` 第 5 节并同步 `README.md`/`docs/RUNBOOK.md`。
-2. **当前派单与分工变化**：dsh 暂时停用，其校验脚本工作（原 `S6`：`Scripts/tests/check_cyber_kit.py`）由 Antigravity 接管；Codex 当前派单 `C-ENV-01`（Step 1：Kit A 8 个 4m/6m 模数赛博建筑模块 + 分块 `UCX_` 碰撞 + 6 共享材质槽）。
-3. **下一步**：获用户授权后编写 `Scripts/tests/check_cyber_kit.py`，待 Codex 交付 Kit A 后跑门禁、审预览图，并导进 UE5 建 6 套共享材质拼 2 层测试街区验收；通过后再派单 Step 2（Kit B 地标与四向扩展门）。
+1. **当前进度**：MVP（`Lvl_MVPArena`）及 `DBG-001` / `DBG-002` 全量修复（厘米导出 `SK_Lily`、`IKRig_Lily` 根骨 `腰`、Additive 姿态叠加、材质 Usage Flag、战区混凝土与黄昏曝光）已复核确认并同步至远端 `origin/main`（Codex 正在进行的赛博建模与 Hub 代码保留在本地未推）。
+2. **下一步主任务（`A-POLISH-01`）**：详见 `docs/PLAN.md`，重点解决三项实机手感痛点：① 移动动作去僵硬/去平移（8 向双序列归一化相位混合 + 状态 Crossfade + 步频同步 + Procedural Lean）；② 克制冰蓝星尘弹道曳光与微星芒命中反馈；③ 动态持枪（`ControlRotation.Pitch` 上半身俯仰联动 + Sprint/Hip/ADS 三态姿态与开火后坐 + 左手护木 Two-Bone IK）。
+3. **并行协作提醒**：工作区中存在 Codex 正在构建的赛博城寨文件（`RawAssets/Environments/`、`Content/ZeroStrafe/CyberHub/`、`Lvl_CyberHub_S01`、`ZeroStrafeHubManager.*` 等），在 Codex 完工审核前请勿改动或误推其建模文件；dsh 当前暂停使用。
 
 ---
 

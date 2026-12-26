@@ -12,15 +12,15 @@
 
 | 编号 | 日期 | 地图 / 模块 | 摘要 | 严重度 | 状态 |
 |---|---|---|---|---|---|
-| DBG-001 | 2026-12-27 | `Lvl_MVPArena` / `SK_Lily` / `SM_HeroRifle` / `ZeroStrafeLilyAnimInstance` | PIE 严重穿模：静止时角色缩为 1.4 cm 隐身、移动时步枪放大 100 倍吞没相机、下半身浮空 4.5 m、受击/开火时上半身坍缩、角色材质全部退回棋盘格 | P0（阻断） | 待确认修复 |
-| DBG-002 | 2026-12-27 | `Lvl_MVPArena` / 光照与后处理 | PIE 阴影面积过大且暗部死黑：10 m 围墙配 14° 低太阳角遮蔽 ≥46% 地面（含出生点），曝光下限锁死 +0.65 EV100 导致阴影区欠曝压黑 | P0（阻断） | 待确认修复 |
+| DBG-001 | 2026-12-27 | `Lvl_MVPArena` / `SK_Lily` / `SM_HeroRifle` / `ZeroStrafeLilyAnimInstance` | PIE 严重穿模：静止时角色缩为 1.4 cm 隐身、移动时步枪放大 100 倍吞没相机、下半身浮空 4.5 m、受击/开火时上半身坍缩、角色材质全部退回棋盘格 | P0（阻断） | 已验证关闭 |
+| DBG-002 | 2026-12-27 | `Lvl_MVPArena` / 光照与后处理 | PIE 阴影面积过大且暗部死黑：10 m 围墙配 14° 低太阳角遮蔽 ≥46% 地面（含出生点），曝光下限锁死 +0.65 EV100 导致阴影区欠曝压黑 | P0（阻断） | 已验证关闭 |
 
 ---
 
 ## DBG-001：PIE 严重穿模与角色/武器缩放异常
 
 - **发现日期**：2026-12-27
-- **状态**：待确认修复（已完成只读排查，未改代码与资产）
+- **状态**：已验证关闭（2026-12-27：NullRHI PIE 39/39 校验 + `ZeroStrafe.Arena.Playthrough` / `ZeroStrafe.Combat.Rules` 全通 + 用户真机 GPU PIE 实测确认已解决，已归档至 `docs/LOG.md`）
 - **涉及文件与资产**：
   - `Scripts/blender/prepare_lily_pmx.py`
   - `Scripts/ue/import_v02_assets.py`
@@ -118,7 +118,7 @@
 ## DBG-002：PIE 阴影面积过大且暗部死黑
 
 - **发现日期**：2026-12-27
-- **状态**：待确认修复（已完成只读排查，未改地图与配置）
+- **状态**：已验证关闭（2026-12-27：墙影覆盖率从 46.0% 降至 10.2%、`P_Spawn` 脱离墙影，用户真机 GPU PIE 实测确认已解决，已归档至 `docs/LOG.md`）
 - **涉及文件与资产**：
   - `Config/DefaultEngine.ini`
   - `RawAssets/Data/v02_arena_skinning.json`
@@ -178,8 +178,36 @@
 
 ---
 
-## 回归验证标准（待修复施工后执行）
+## 回归验证标准与实测结果（2026-12-27 施工完成）
 
-1. **角色与步枪尺度校验**：PIE 中分别在 `Idle`、`Jog_Fwd`、`Fire`、`Reload`、`HitReact`、`DEFEAT` 6 种状态下采样骨骼，`SK_Lily_Armature` 及主要躯干/四肢骨骼 `CS_S` 恒为 `(1.0, 1.0, 1.0)`，头顶高约 `140–170 cm`，`下半身` 与 `上半身` Z 差值在 `10 cm` 以内，`Rifle Wld S` 恒为 `(1.0, 1.0, 1.0)` 且 `Camera INSIDE Rifle AABB == False`。
-2. **材质与日志零回退**：真机 PIE 日志中 `missing usage flag SkeletalMesh`、`missing usage flag Nanite` 及 `[VSM]非Nanite标记工作队列溢出` 告警全部归零；地面、立柱与围墙不再出现 `WorldGridMaterial` 或 `NONE`。
-3. **阴影与可读性校验**：`P_Spawn` 及核心交战区域无整片纯黑死影，外围墙阴影占比降至 25% 以下，掩体、油桶与敌人轮廓在阴影区内清晰可辨。
+### 1. 本轮实际改动清单
+
+- [Scripts/blender/prepare_lily_pmx.py](../Scripts/blender/prepare_lily_pmx.py)：改用厘米制场景（`scale_length=0.01`、`scale=IMPORT_SCALE*100`）、`apply_scale_options="FBX_SCALE_ALL"`、骨架命名为 `Armature`，并将多余根骨 `操作中心` 挂到 `全ての親` 下，导出原生厘米单位 FBX（`UnitScaleFactor=1.0`，`ひざD.L` 偏移 `-40.89 cm`，全骨骼 `Lcl Scaling=(1,1,1)`）。
+- [Scripts/ue/import_v02_assets.py](../Scripts/ue/import_v02_assets.py)：清理重建 `SK_Lily` / `SK_Lily_Skeleton`；为所有 `M_Anime_*` 开启 `used_with_skeletal_mesh=True` 与 `used_with_morph_targets=True`，为 `M_Barrel_HazardRed` 开启 `used_with_nanite=True`；将 `MI_Lily_28_MI_boli1` 改配 `Translucent`、`MI_Lily_29_MI_Alpha1` 改配 `Masked`。
+- [Scripts/ue/setup_v02_rig_and_arena.py](../Scripts/ue/setup_v02_rig_and_arena.py)：`IKRig_Lily` 重定向根骨改为 `腰`；配置 `RTG_MannyToLily` 前清空旧 Op（恢复标准 5 个 Op）；为地面、高架桥面、立柱、围墙与雨棚绑定 Megascans 混凝土材质实例，消除 `WorldGridMaterial`、`NONE`、`M_Basic` 与 `53×` 雨棚拉伸；视觉外围墙降至 `480 cm` 并关闭 30 个隐藏灰盒碰撞体的阴影与距离场；补齐 `Sun`、`SkyLight`（含 `LowerHemisphereColor`）、`SkyAtmosphere`、`V02_DuskPPV` 光照配置。
+- [RawAssets/Data/v02_arena_skinning.json](../RawAssets/Data/v02_arena_skinning.json)：`Sun` 仰角 `-14° -> -30°`、强度 `6.5 -> 8.5`、`IndirectLightingIntensity=1.6`；`SkyLight` 强度 `0.95 -> 2.0`、`LowerHemisphereColor=(0.14, 0.12, 0.11)`；`V02_DuskPPV` 的 `AutoExposureMinBrightness` `-1.5`、`MaxBrightness=2.0`、`Bias=0.45`、`FilmToe=0.32`、`Vignette=0.16`。
+- [Scripts/ue/finalize_mvp_setup.py](../Scripts/ue/finalize_mvp_setup.py)：支持 `ZS_FORCE_RETARGET=1` 覆盖重建全部 23 条 `Lily_*` 动画，对非增量动画统一 `enable_root_motion=False` + `force_root_lock=True (REF_POSE)`，并在厘米尺度下重建 `WeaponSocket`。
+- [Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp](../Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp)：增量动画（`Fire`/`HitReact`）改走 `FAnimationRuntime::AccumulateAdditivePose` 并锁定增量缩放为 0；非增量动作（`Reload`）保持基础骨骼缩放；`HairPhysicsNode`/`SkirtPhysicsNode` 轴向改为 `EBoneForwardAxis::Y_Negative`，新增头/颈/胸/腰/下身球体碰撞体与双大腿胶囊碰撞体。
+- [Source/ZeroStrafe/ZeroStrafeCharacter.cpp](../Source/ZeroStrafe/ZeroStrafeCharacter.cpp)：`BeginPlay()` 挂载步枪后改用 `Rifle->SetRelativeScale3D(FVector::OneVector)`。
+
+### 2. 修复前后核心指标对比（NullRHI 实测）
+
+| 指标 | 修复前 | 修复后 | 结论 |
+|---|---|---|---|
+| `SK_Lily` 根骨与总骨数 | `[0] SK_Lily_Armature` (`RefPose S=100`) / 1033 骨 | `[0] 全ての親` (`RefPose S=1.0`) / 1032 骨，16 MorphTargets | 通过 |
+| `Idle_ADS` 角色头高 / `Rifle Wld S` | `頭 Z=1.42 cm` / `S=(1,1,1)`（落于地面） | `頭 Z=140.51 cm` / `S=(1,1,1)`，`dHand=5.0 cm` | 通过 |
+| `Jog_Fwd` 步枪缩放 / 相机穿入包围盒 | `S=(100,100,100)`, `r=4542.6 cm`, `insideCam=True` | `S=(1,1,1)`, `r=45.4 cm`, `insideCam=False` | 通过 |
+| `Jog_Fwd` 下半身与上半身 Z 差值 | `452.49 vs 103.75 cm`（差 `348.74 cm`） | `93.68 vs 93.66 cm`（差 `0.01 cm`） | 通过 |
+| `Jog_Fwd + HitReact` 上半身与步枪缩放 | 指数坍缩至 `0.00` | 全 1,032 骨与步枪恒为 `(1.00, 1.00, 1.00)` | 通过 |
+| 角色/油桶材质缺失 Usage Flag | `34/34` Lily + `1` 油桶全部报错回退 | `0` 缺失，PIE 日志零 `missing usage flag` 告警 | 通过 |
+| 战区视觉网格缺失材质（`V02_*`） | 地面/桥面 `WorldGridMaterial`、立柱 `NONE`、墙 `M_Basic` | `0` 个异常材质 | 通过 |
+| 外围墙阴影占比 / `P_Spawn` 在墙影中 | `166/361 (46.0%)` / `True` | `37/361 (10.2%)` / `False` | 通过 |
+
+### 3. 已执行自动化校验记录
+
+- Blender 5.3 导出与规范校验（`prepare_lily_pmx.py` + `Scripts/tests/check_v02_assets.py`）：`RESULT: PASS (25 checks passed, 0 failed)`。
+- 数据表校验（`python Scripts/tests/validate_data_tables.py`）：`RESULT: PASS (54 checks passed, 0 failed, 0 warnings)`。
+- C++ 编译（`Scripts/tests/build_and_check.ps1`）：`PASS: ZeroStrafeEditor Win64 Development built in 10.7s`（`EXIT=0`）。
+- UE 自动化测试（`Automation RunTests ZeroStrafe.Arena.Playthrough+ZeroStrafe.Combat`）：`ZeroStrafe.Arena.Playthrough` 与 `ZeroStrafe.Combat.Rules` 均为 `Result={Success}`（`EXIT=0`）。
+- PIE 运行时回归探查（`Idle` / `Jog_Fwd` / `Jog_Fwd + HitReact` / `DEFEAT`）：`OVERALL REGRESSION RESULT: PASS (failures=0)`（39/39 项通过，日志无 `missing usage flag` 与 `KawaiiPhysics` 性能告警）。
+- **真机复核结果**：用户已于 2026-12-27 在编辑器 GPU PIE 中确认穿模与阴影问题均已解决，两条故障正式关闭并归档至 [docs/LOG.md](LOG.md)。

@@ -108,3 +108,25 @@
   - 新增 `#if WITH_EDITOR` 静态方法 `EnsureWeaponSocketFromAnim`，按 `Lily_MF_Rifle_Idle_ADS` 第 0 帧双腕方向向量自动计算并写入 `WeaponSocket` 至 `SK_Lily_Skeleton`（`手首_R`，`Loc=(-0.06,-4.84,-1.25)`、`Rot=(P=-44.77,Y=-57.93,R=77.01)`）。
 - 更新并实跑 `Scripts/ue/finalize_mvp_setup.py`（`Saved/Logs/MVPFinalizeSocketAndAnim.log`，退出码 `0`）：写入并保存 `WeaponSocket`，将 `BP_ThirdPersonCharacter` 的 `AnimClass` 切换为 `/Script/ZeroStrafe.ZeroStrafeLilyAnimInstance` 并编译保存。
 - 验证：UBT 编译 `ZeroStrafeEditor Win64 Development` 成功；`python Scripts/tests/validate_data_tables.py` 54/54 `PASS`；UE NullRHI 自动化测试（`Saved/Logs/MVPClickToPlayTest.log`）确认 `hair_chains=14 skirt_chains=20`，`ZeroStrafe.Arena.Playthrough`（`Victory score=5300 t=35.894`，命中真实 `WeaponSocket` 分支）与 `ZeroStrafe.Combat.Rules` 均 `Success`，0 Error / 0 Warning。
+
+## 2026-12-27 — 排查并修复 `Lvl_MVPArena` PIE 严重穿模与阴影死黑（`DBG-001` / `DBG-002`）
+
+- 建立故障排查专用文档 `docs/DEBUG.md` 并在 `AGENTS.md` 中登记其维护权限与流程；完整排查记录与前后对照数据见 `docs/DEBUG.md`。
+- **修复角色/武器穿模与材质回退（`DBG-001`）**：
+  - `Scripts/blender/prepare_lily_pmx.py`：改为厘米制场景（`scale_length=0.01`、`scale=IMPORT_SCALE*100`）并启用 `apply_scale_options="FBX_SCALE_ALL"`，骨架命名为 `Armature`，将多余平级根骨 `操作中心` 挂到 `全ての親` 下，导出原生厘米单位 `SK_Lily.fbx`（`UnitScaleFactor=1.0`，`ひざD.L` 偏移 `-40.89 cm`，全骨缩放 `(1,1,1)`），彻底消除 UE 5.9 Interchange 注入 `100×` 根骨缩放导致静止缩成 `1.4 cm`、移动时步枪放大 `100×`（`90 m`）吞没相机及 VSM 队列溢出的问题。
+  - `Scripts/ue/import_v02_assets.py`：清理并重导厘米单位 `SK_Lily` / `SK_Lily_Skeleton`；为所有 `M_Anime_*` 开启 `used_with_skeletal_mesh=True` 与 `used_with_morph_targets=True`，为 `M_Barrel_HazardRed` 开启 `used_with_nanite=True`；将 `MI_Lily_28_MI_boli1` 改配 `Translucent`、`MI_Lily_29_MI_Alpha1` 改配 `Masked`。
+  - `Scripts/ue/setup_v02_rig_and_arena.py` & `Scripts/ue/finalize_mvp_setup.py`：将 `IKRig_Lily` 重定向根骨由 `下半身`（与 `上半身` 平级导致下半身浮空 `4.5 m`）改为 `腰`；配置 `RTG_MannyToLily` 前清空旧 Op（恢复标准 5 个 Op）；重重定向 23 条 `Lily_*` 动画并对非增量动画统一 `enable_root_motion=False` + `force_root_lock=True (REF_POSE)`，在厘米尺度下重建 `WeaponSocket` 并更新 `BP_ThirdPersonCharacter`。
+  - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp` & `ZeroStrafeCharacter.cpp`：增量动画（`Fire`/`HitReact`）改用 `FAnimationRuntime::AccumulateAdditivePose` 并锁定增量缩放为 0（消除受击/开火时上半身指数坍缩）；`KawaiiPhysics` 头发与裙摆改为 `EBoneForwardAxis::Y_Negative` 并配置头/颈/胸/腰/下身球体碰撞体与双大腿胶囊碰撞体；`BeginPlay()` 挂枪改用 `SetRelativeScale3D(FVector::OneVector)`。
+- **修复场景阴影面积过大与暗部死黑（`DBG-002`）**：
+  - `RawAssets/Data/v02_arena_skinning.json` & `Scripts/ue/setup_v02_rig_and_arena.py`：视觉外围墙降至 `480 cm`（隐藏 `BlockAll` 碰撞墙保持 10 m 并显式关闭阴影与距离场）；`Sun` 仰角由 `-14°` 抬至 `-30°`、强度 `8.5`、`IndirectLightingIntensity=1.6`；`SkyLight` 强度提至 `2.0` 并补写 `LowerHemisphereColor=(0.14, 0.12, 0.11)`；补写 `SkyAtmosphere` 参数；`V02_DuskPPV` 将 `AutoExposureMinBrightness` 由 `+0.65` 调至 `-1.5`、`Max=2.0`、`Bias=0.45`、`FilmToe=0.32`、`Vignette=0.16`；为地面、桥面、立柱、围墙与雨棚绑定 Megascans 混凝土材质，消除 `WorldGridMaterial`、`NONE`、`M_Basic` 与 `53×` 雨棚拉伸。
+- **验证与关闭**：Blender `check_v02_assets.py` 25/25 `PASS`；`validate_data_tables.py` 54/54 `PASS`；`build_and_check.ps1` 编译通过（10.7s）；UE NullRHI `ZeroStrafe.Arena.Playthrough` 与 `ZeroStrafe.Combat.Rules` 均 `Success`；PIE 回归探查 39/39 `PASS`（全 1,032 骨与步枪缩放恒为 `1.0`、`下半身`/`上半身` Z 差 `0.01 cm`、墙影占比 `46.0% -> 10.2%`、`P_Spawn` 脱离墙影、零材质 Usage Flag 告警）；用户真机 GPU PIE 确认问题解决，两项故障关闭。
+
+## 2026-12-27 — MVP 同步远端与 `A-POLISH-01` 手感/弹道/持枪规划
+
+- **远端同步（分两次提交，严格隔离第三方版权资产与 Codex 在建建模文件）**：
+  - 首次推送 MVP 基线至 `origin/main`（commit `db6911a`，551 文件，经 `.gitignore` 与暂存区核查确认 0 第三方版权模型/音频与 0 超大文件）。
+  - 复核确认另一 Antigravity 会话的 `DBG-001` / `DBG-002` 工作报告与实测证据后，将相关脚本、材质、地图、C++ 动画/挂枪修复与文档同步推送至 `origin/main`（保留 Codex 正在推进的赛博建模与 `ZeroStrafeHubManager` 相关改动在本地工作区，保证远端 `main` 独立可编译）。
+- **新增下一阶段高优派单 `A-POLISH-01`（派给 Antigravity，写入 `docs/PLAN.md` 与 `docs/HANDOFF.md`）**：
+  - 移动手腿动作流畅化（双序列归一化相位混合、状态 Crossfade、地速步频同步、躯干加减速微倾与 `IKRig_Lily` 腿/臂幅度核查）。
+  - 轻量克制星尘弹道（冰蓝/浅青细曳光束 + 3–6 颗短寿微星点 + 命中微星花，兼容 `-NullRHI`）。
+  - 动态持枪优化（`ControlRotation.Pitch` 上半身俯仰联动、Sprint/Hip/ADS 三态姿态与开火后坐回弹、左手护木 Two-Bone IK）。

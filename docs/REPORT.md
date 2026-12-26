@@ -6,7 +6,16 @@
 
 # REPORT from Antigravity
 
-### 1. MVP“点击就玩”全自动化收尾（原生动画/KawaiiPhysics + 自动 WeaponSocket）（2026-12-26）
+### 1. 排查并修复 `Lvl_MVPArena` PIE 严重穿模与暗部死黑（`DBG-001` / `DBG-002`）（2026-12-27）
+- **改动文件**：
+  - `docs/DEBUG.md`、`AGENTS.md`、`docs/LOG.md`、`README.md`、`docs/HANDOFF.md`：建立故障排查档案并归档关闭 `DBG-001` 与 `DBG-002`。
+  - `Scripts/blender/prepare_lily_pmx.py`：厘米制导出 `SK_Lily.fbx`（`scale_length=0.01`、`FBX_SCALE_ALL`、骨架命名 `Armature`、单根骨 `全ての親`），根除 UE 5.9 Interchange 100× 根骨缩放分裂。
+  - `Scripts/ue/import_v02_assets.py`：清理重导 `SK_Lily` / `SK_Lily_Skeleton`，补齐 `M_Anime_*`（`SkeletalMesh` + `MorphTargets`）与 `M_Barrel_HazardRed`（`Nanite`）Usage Flag，修正 `MI_boli1`/`MI_Alpha1` 混合模式。
+  - `Scripts/ue/setup_v02_rig_and_arena.py`、`RawAssets/Data/v02_arena_skinning.json`、`Scripts/ue/finalize_mvp_setup.py`：`IKRig_Lily` 根骨改 `腰`、`RTG_MannyToLily` 清旧 Op 恢复 5 Op、重重定向 23 条动画并统一非增量动画锁根、重建 `WeaponSocket`；战区换上 Megascans 混凝土材质、视觉外围墙降至 `480 cm`、太阳仰角抬至 `-30°`、解除 `+0.65 EV100` 曝光钳制并补齐天光与大气参数。
+  - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp`、`Source/ZeroStrafe/ZeroStrafeCharacter.cpp`：增量动作（`Fire`/`HitReact`）改走 `FAnimationRuntime::AccumulateAdditivePose`；`KawaiiPhysics` 改为 `Y_Negative` 并配置头/颈/胸/腰/下身球体与双大腿胶囊碰撞体；挂枪改用 `SetRelativeScale3D(FVector::OneVector)`。
+- **实测结果**：`check_v02_assets.py` 25/25 `PASS`；`validate_data_tables.py` 54/54 `PASS`；`build_and_check.ps1` 编译通过（10.7s）；UE `ZeroStrafe.Arena.Playthrough` & `ZeroStrafe.Combat.Rules` 均 `Success`；PIE 四态回归探查 39/39 `PASS`（全骨与步枪缩放 `1.0`、墙影占比 `46.0% -> 10.2%`、零材质 Usage Flag 与 KawaiiPhysics 告警）；用户真机 GPU PIE 已确认问题解决。
+
+### 2. MVP“点击就玩”全自动化收尾（原生动画/KawaiiPhysics + 自动 WeaponSocket）（2026-12-26）
 - **改动文件**：
   - `ZeroStrafe.uproject`：修正文件编码为 UTF-8 无 BOM（原 UTF-16 LE BOM `0xFF 0xFE` 触发 UBT 解析报错）。
   - `Source/ZeroStrafe/ZeroStrafe.Build.cs`：新增 `"AnimGraphRuntime"` 与 `"KawaiiPhysics"` 公共模块依赖。
@@ -20,7 +29,7 @@
   - `python Scripts/tests/validate_data_tables.py` → 退出码 `0`（`RESULT: PASS (54 checks passed, 0 failed, 0 warnings)`）。
 - **未验证项**：上述回归在 `-NullRHI` 下执行，实际 GPU 画面中的握枪手部贴合微调、角色面部明暗、KawaiiPhysics 摆动幅度与双 Boss 实机朝向需用户在 UE 编辑器 PIE 中目视确认。
 
-### 2. MVP 自动化冲刺收尾（.gitignore、23 组动画重定向、BP 装配与回归）（2026-12-22）
+### 3. MVP 自动化冲刺收尾（.gitignore、23 组动画重定向、BP 装配与回归）（2026-12-22）
 - **改动文件**：
   - `.gitignore`：新增忽略 `Content/ZeroStrafe/Characters/`、`Content/ZeroStrafe/Audio/`、`Content/ZeroStrafe/Props/`；`git check-ignore` 验证全部第三方模型、音效与 136 MB Fab 油桶均已隔离，未跟踪文件中最大单个文件仅 `20 MB`（引擎自带 `T_Manny_02_BN`）。
   - `Config/DefaultEngine.ini`：将 `GameDefaultMap` 与 `EditorStartupMap` 切换为 `/Game/ZeroStrafe/Maps/Lvl_MVPArena.Lvl_MVPArena`。
@@ -29,32 +38,43 @@
   - `UnrealEditor-Cmd.exe ... finalize_mvp_setup.py` → `retarget complete: created=23, total=23`、`BP_ThirdPersonCharacter compiled & saved=True`。
   - `UnrealEditor-Cmd.exe ... -ExecCmds="Automation RunTests ZeroStrafe."`（`Saved/Logs/MVPRetargetRegression.log`）→ `ZeroStrafe.Arena.Playthrough`（`Victory score=5300 t=35.854`、`State_Whiff`、`Clutch=1`）与 `ZeroStrafe.Combat.Rules` 均 `Result={Success}`。
 
-### 3. V2-2 ~ V2-4 与 S5 审查归档 + 最短 MVP 收尾规划（2026-12-22）
-- 审查通过 Antigravity `V2-2 ~ V2-4`（147 资产 + 废墟换皮 + NullRHI 回归 `Success`）与 dsh `S5`（50/50 48 kHz TTS WAV），检出 `Content/ZeroStrafe/{Characters,Audio,Props}/` 忽略规则缺口并已于上轮修复，详情见 `docs/LOG.md`。
-
 ---
 
 # REPORT from Codex
 
-### 1. C-V02-1 资产挂接、蓝图事件与音效（2026-12-22）
+### 1. C-ENV-01 赛博城寨 Kit A（2026-12-27）
+
+- 新增 `Scripts/blender/build_cyber_kit_a.py`，在 `RawAssets/Environments/CyberHub/KitA/` 生成 8 个独立 FBX、`cyber_kit_a.blend` 和 [preview_kit_a.png](../RawAssets/Environments/CyberHub/KitA/preview_kit_a.png)。试拼使用链接副本，FBX 仅含单个主网格和各自的 UCX。
+
+| FBX 主网格 | 三角面 | UCX |
+|---|---:|---:|
+| SM_Cyber_Floor_8x8 | 3512 | 1 |
+| SM_Cyber_Wall_8x6 | 4736 | 1 |
+| SM_Cyber_WallArch_8x6 | 4428 | 3 |
+| SM_Cyber_Pillar_1x6 | 2300 | 1 |
+| SM_Cyber_Catwalk_8x4 | 4260 | 3 |
+| SM_Cyber_Ramp_8x4x6 | 3240 | 3 |
+| SM_Cyber_Railing_4m | 868 | 1 |
+| SM_Cyber_Cover_Barrier_4m | 1572 | 1 |
+
+- 实测 `& 'O:\SteamLibrary\steamapps\common\Blender\blender.exe' --background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/blender/build_cyber_kit_a.py` 退出 0，`RESULT: PASS (8 FBX)`，31 个试拼实例的包围盒无体积相交。首轮薄板倒角使顶点重合，缩小倒角并增加三角面及 UV 面积断言。坡道扶手改为沿长度拉伸倒角截面，消除端点高度偏差。
+- 实测 `& 'O:\SteamLibrary\steamapps\common\Blender\blender.exe' --background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/tests/check_cyber_kit.py` 退出 0，`RESULT: PASS (112 checks passed, 0 failed)`。4 × 4.5 m 门洞、天桥两端和坡道均通畅。另用 Blender `--python-expr` 调用 `bpy.ops.wm.open_mainfile` 复查源文件，8 原件、14 凸包、31 可见实例，预览 2700 × 1700。
+- 交接 Antigravity。坡道踏面升高 6 m，含护栏总高 7.10 m。试拼中柱基踏面 Z = -0.40 m，6 m 柱顶与上层楼板底面 Z = 5.60 m 齐平，主通道踏面 Z = 0 / 6 m。请确认 UE 拼装沿用此柱基标高。未导入 UE，材质、角色通行和 NavMesh 待实机验收，未改 MVP。
+
+### 2. C-V02-1 资产挂接、蓝图事件与音效（2026-12-22）
 - **源码**（均在 `Source/ZeroStrafe/`）。`ZeroStrafeCharacter.h/.cpp:55–70,194–205,288–337` 优先将 Rifle 对齐 WeaponSocket 局部 +X，缺插槽保留白模位置。检视中断回到挂接原点。复用 OnShot，新增 OnRollStarted、OnRollEnded、OnReloadStarted、OnHitTaken(AppliedDamage)。出生与翻滚起止广播 OnResetDynamicsRequested，供 ABP_Lily 绑定 ResetDynamics。
 - **资产配置**。原生类由波次管理器生成，软引用统一在 `ZeroStrafeGameMode.h/.cpp:44–72` 的类默认值 ZeroStrafe → Meshes / Audio 配置。未指定模型目录，默认使用 `/Game/ZeroStrafe/Characters/Bosses/SM_PhoebeChibi`、同目录 `SM_PhrolovaChibi` 和 `/Game/ZeroStrafe/Props/SM_Ind_Fac_Container_Drum_Metal_Worn_02`。音效按 SPEC 4.2 使用 `/Game/ZeroStrafe/Audio/` 下 4 个同名资产。InitGame 只预加载已存在的包，未导入时保留几何体并静默跳过音效。
 - **自查**。`ZeroStrafeBossBase.h/.cpp:25–51` 按模型底面对齐胶囊并保留挤压回弹。`ZeroStrafeExplosiveBarrel.h/.cpp:25–44,65` 保留圆柱碰撞，爆炸音效在防重入判定后播放。`ZeroStrafeEnemyBase.cpp:260` 仅狙击实际出膛时播放。玩家实际出膛和爆头分别播放空间音与 2D 提示。`ZeroStrafeArenaTests.cpp:127–151` 增加挂接、默认姿态和开火打断检视的断言。
 - **实测**。`powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/tests/build_and_check.ps1` 退出 0，ZeroStrafeEditor Win64 Development 编译 12/12，994.9 秒，过滤 1 条已知 Fab 警告。`python Scripts/tests/validate_data_tables.py` 退出 0，54/54 通过，0 警告。无失败或阻塞。
 - **移交 Antigravity**。`Get-ChildItem Content/ZeroStrafe -Name` 仅返回 Maps。正式步枪需指定给 Rifle，插槽、动画蓝图、红漆材质和音效需在资产导入后接入。若实际目录不同，请在 GameMode 类默认值改配。未运行 PIE、未验证画面和听感，交 V2-2 至 V2-5 复核。
 
-### 2. M1–M5 收尾复核与移交（2026-12-22）
+### 3. M1–M5 收尾复核与移交（2026-12-22）
 - 仅更新汇报，玩法与地图沿用 M1–M5 版本。
 - `build_and_check.ps1 -EngineRoot 'G:\Workspace\UE_5.9'` 退出 0（4.1s，0 编译步，过滤 1 条 Fab 警告）；`validate_data_tables.py` 退出 0（54/54 通过）。
 - **自查并移交 Antigravity 的缺口**：
   1. **M3 受击范围**：`ZeroStrafeBossBase.cpp:16,54,91–92`、`ZeroStrafeEnemyBase.cpp:28–29`，跃起时仅移缩无碰撞 `Body`，胶囊留在原地。
   2. **M3 自动化覆盖**：`ZeroStrafeArenaTests.cpp:157–165,203`，NiKo 119°/121° 断言仅证明执行过，无法拦截 119° 误触或 121°/硬直/冷却回归。
   3. 人工实战通关、双 Boss 血条、画面与旧模板 `BP_ThirdPersonPlayerController` 导入警告待复核。
-
-### 3. M1–M5 白模与 PIE（2026-12-22）
-- 落地 `Source/ZeroStrafe/` 全部核心玩法（DataTypes、GameMode、Character、Combat、WaveManager、ExplosiveBarrel、EnemyBase、BossBase、HUD）及自动化测试 `ZeroStrafeCombatTests.cpp`、`ZeroStrafeArenaTests.cpp`；优先读 `/Game/ZeroStrafe/Data/`，当前回退读 `RawAssets/Data/*.csv`。
-- `Scripts/ue/setup_mvp_arena.py` 已生成 `Content/ZeroStrafe/Maps/Lvl_MVPArena.umap`（5 组 11 点、8 桶）；`Scripts/blender/build_hero_rifle.py:425` 为主版 `SM_HeroRifle.fbx` 补齐 `Rifle_UV`（39,340 面，6 模块各 1 层 UV，重叠 0）。
-- 实测（`G:\Workspace\UE_5.9`）：UBT 编译 Succeeded，建图退出 0，数据 54/54、FBX 9/9 通过；`Saved/Logs/CodexPIE.log` 中 `ZeroStrafe.Arena.Playthrough` 与 `ZeroStrafe.Combat.Rules` 均 Success（翻滚 0.192s 免伤 / 0.417s 扣血、油桶间隔 0.208s、狙击 1.201/0.200s、冲撞在 X=-4889 反弹、重开后 24 敌 3 波 5300 分胜利）。
 
 ---
 

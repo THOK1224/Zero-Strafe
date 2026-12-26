@@ -1,6 +1,6 @@
 # docs/PLAN.md — 当前任务派单（仅 Antigravity 维护，每代理最多最近 3 条）
 
-> 更新时间：2026-12-27 | 当前路线：**MVP 已达“点击就玩”可测试状态**（保留 `Lvl_MVPArena` 不动）；新阶段 **V0.3（开放可扩展赛博立体城寨 `Sector-01` + 轻大世界探索）** 已定案写入 [docs/SPEC.md](SPEC.md)，当前推进 Step 1。**注：dsh 暂时停用，其测试/校验脚本工作暂由 Antigravity 统一接管。**
+> 更新时间：2026-12-27 | 当前路线：**MVP（含 `DBG-001` / `DBG-002` 修复）已同步至远端 `origin/main`**；当前两条并行主线：① Antigravity 执行 **`A-POLISH-01`**（人物移动手腿动作流畅化 + 星尘弹道特效 + 动态持枪优化）；② Codex 继续推进 **V0.3 赛博立体城寨建模**（暂不推送远端，完工后统一验收）。**注：dsh 暂时停用，其工作暂由 Antigravity 接管。**
 
 ---
 
@@ -32,16 +32,30 @@
 
 ## PLAN to Antigravity
 
-1. **接管原 `S6`：编写赛博套件门禁校验脚本（`Scripts/tests/check_cyber_kit.py`）**：待用户授权动手后编写 Blender 5.3 headless 校验脚本（检查 8 个 FBX 存在性、主网格 + 分块 `UCX_` 碰撞体及 `WallArch` 门洞 `(0,0,2.0)` 净空通畅、尺寸与 Z 对齐、6 材质槽白名单、UV 与 `300–8,000` 面数，并做正/负向验证）。
-2. **审核 `C-ENV-01` 并执行 Step 1 入库验图**：待 Codex 完工汇报后运行 `check_cyber_kit.py` 并目视审查 `preview_kit_a.png`，随后编写 UE Python 导入与 6 套共享赛博材质脚本，拼出最小 2 层测试街区供用户实机跑跳验收；通过后再派单 Step 2（Kit B）。
-3. **跟进用户当前 MVP 测试反馈**：按用户实机测试发现的握枪、物理、光照或场景问题修复细节；确认满意后按指令执行 `main` 分支提交与推送。
+### 1. `A-POLISH-01`（高优）：人物动作流畅化 + 克制星尘弹道 + 动态持枪优化
+- **背景**：`DBG-001/002` 修复后，实机 PIE 暴露出三项核心手感问题：① 前后左右移动僵硬像平移（当前 `ZeroStrafeLilyAnimInstance.cpp:458-468` 每帧单序列 0ms 硬切、无状态淡入淡出、步频未随地速缩放）；② 开火无子弹弹道显示；③ 持枪动作固定死板（无俯仰瞄准联动、无冲刺/腰射/开镜姿态区分、无左手护木 IK）。
+- **子项 A — 移动与手腿动作流畅化**（`Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.h/.cpp`，必要时调优 `IKRig_Lily`/`RTG_MannyToLily`）：
+  1. 将单序列硬切升级为 **8 向/4 向相邻双序列连续加权混合**，以归一化周期相位（`NormalizedPhase ∈ [0, 1)`）统一驱动相邻方向序列，消除跨 `±22.5°` 方向边界时的跳帧与腿部劈叉。
+  2. 增加 **状态间平滑过渡（Pose Crossfade，`0.12–0.18s`）**，覆盖 `Idle ↔ Walk/Jog ↔ Jump ↔ Dash`。
+  3. 按实际地速动态缩放步频（`PlayRate = Clamp(GroundSpeed / RefSpeed, 0.65, 1.55)`），在 `0–150 cm/s` 区间做 `Idle ↔ Move` 渐入混合，并叠加轻微加减速躯干前倾/侧倾（Procedural Lean）；核查 `IKRig_Lily` 腿部 `D` 骨（`足D/ひざD/足首D`）与手臂链的步幅和摆臂自然度，消除滑冰平移感。
+- **子项 B — 轻量克制星尘弹道特效**（`Source/ZeroStrafe/ZeroStrafeCharacter.cpp` + 轻量曳光/星芒模块）：
+  1. 在 `Fire()` / `OnShot` 出膛时从 `Muzzle` 到 `Hit.ImpactPoint` 生成高速细长**冰蓝/浅青半透明曳光光丝**（飞行约 `0.06–0.09s`、快速拖尾消散，呼应“达妮娅星盘水晶龙”步枪色调）。
+  2. 沿弹道附带少量克制微型星点（`3–6` 颗淡金白/冰蓝小星芒，寿命 `0.15–0.25s` 迅速衰减，不挡准星、不拉爆全屏 Bloom），命中点闪现微型星花（爆头略偏淡金），采用对象池或轻量复用方案，保证 `-NullRHI` 测试零报错、零 GC 卡顿。
+- **子项 C — 动态持枪姿态与左手护木贴合**（`Source/ZeroStrafeLilyAnimInstance.h/.cpp` + `ZeroStrafeCharacter.cpp`）：
+  1. **俯仰瞄准联动（Aim Pitch）**：读取 `ControlRotation.Pitch`（限幅 `[-60°, +60°]`），按权重分配到 `上半身`、`上半身2`、`上半身1` 与 `頭`（或驱动重定向 AimOffset），抬头/低头时上半身与枪口自然随准星上下联动。
+  2. **三态持枪区分与微动反馈**：区分 **Sprint（低枪口斜持 Low-Ready）**、**Hip（腰射呼吸起伏与移动微摆）**、**ADS（右键收紧肩肘、降低晃动）**；开火叠加短促可控的枪身/手腕后坐回弹（后退 `1.5–2.5 cm` + 轻上扬，`~0.1s` 平滑回位，检视与 `RifleRest` 断言保持兼容）。
+  3. **左手护木 Two-Bone IK**：标定 `SM_HeroRifle` 护木握持点，在非换弹、非冲刺时对左臂（`腕_L → ひじ_L → 手首_L`）执行轻量 IK 贴合，消除左手悬空或穿枪。
+- **验收标准**：`build_and_check.ps1` 编译通过；UE NullRHI `ZeroStrafe.Arena.Playthrough`（含 `WeaponSocket` 与 `RifleRest` 断言）与 `ZeroStrafe.Combat.Rules` 全 `Success`；汇报写至 `docs/REPORT.md` 的 `REPORT from Antigravity` 区域。
+
+### 2. 审核 Codex 赛博场景建模并入库验收
+- 待 Codex 完成当前赛博建模全部收尾并汇报后，统一复核 `check_cyber_kit.py`、预览图、UE 拼装效果与 `ZeroStrafeHubManager` 编译回归，验收通过后再同步推送至远端。
 
 ---
 
 ## PLAN to User
 
-1. **继续测试当前 MVP**：双击 `ZeroStrafe.uproject` → Play（PIE）体验现有版本，记录遇到的画面、握枪、物理或场景 bug 发给 Antigravity。
-2. **启动 Codex 并等待 Step 1 验收**：让 Codex 按 `PLAN to Codex` 执行 `C-ENV-01`；完成后由 Antigravity 跑门禁校验、导入 UE5 拼 2 层测试街区供你目视验收，确认满意后再启动 Step 2（地标与四向扩展门 Kit B）。
+1. **派发或授权执行 `A-POLISH-01`**：让 Antigravity 按 `PLAN to Antigravity` 实施动作流畅化、星尘弹道与动态持枪优化；完成后在 GPU PIE 实机验收手感。
+2. **等待 Codex 建模收尾**：Codex 建模完成后，通知 Antigravity 统一审核并同步至远端。
 
 ---
 

@@ -105,6 +105,13 @@ def rewire_mmd_materials_to_principled(mesh_obj):
 
 def export_lily(pmx_path, out_fbx):
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    # Use UE5-native centimeter scene (scale_length=0.01) so Blender FBX exporter
+    # writes UnitScaleFactor=1.0 and centimeter bone translations with Lcl Scaling=(1,1,1),
+    # preventing UE 5.9 Interchange from injecting a 100x root bone scale.
+    bpy.context.scene.unit_settings.system = "METRIC"
+    bpy.context.scene.unit_settings.scale_length = 0.01
+    import_scale_cm = IMPORT_SCALE * 100.0
+
     mod_name = enable_mmd_tools()
     print(f"[prepare_lily_pmx] enabled addon: {mod_name}")
 
@@ -115,7 +122,7 @@ def export_lily(pmx_path, out_fbx):
         bpy.ops.mmd_tools.import_model(
             filepath=pmx_path,
             types={"MESH", "ARMATURE", "MORPHS"},
-            scale=IMPORT_SCALE,
+            scale=import_scale_cm,
             clean_model=False,
             fix_ik_links=False,
             remove_doubles=False,
@@ -123,7 +130,7 @@ def export_lily(pmx_path, out_fbx):
     except TypeError:
         bpy.ops.mmd_tools.import_model(
             filepath=pmx_path,
-            scale=IMPORT_SCALE,
+            scale=import_scale_cm,
             clean_model=False,
             fix_ik_links=False,
         )
@@ -223,6 +230,8 @@ def export_lily(pmx_path, out_fbx):
         use_mesh_modifiers=False,
         mesh_smooth_type="FACE",
         add_leaf_bones=False,
+        apply_unit_scale=True,
+        apply_scale_options="FBX_SCALE_ALL",
         primary_bone_axis="Y",
         secondary_bone_axis="X",
         axis_forward="-Z",

@@ -64,7 +64,7 @@ void AZeroStrafeCharacter::BeginPlay()
 		RifleRestLocation = FVector::ZeroVector;
 		if (Rifle->GetStaticMesh() != GetDefault<AZeroStrafeCharacter>()->Rifle->GetStaticMesh())
 		{
-			Rifle->SetWorldScale3D(FVector::OneVector);
+			Rifle->SetRelativeScale3D(FVector::OneVector);
 		}
 	}
 	OnResetDynamicsRequested.Broadcast();
