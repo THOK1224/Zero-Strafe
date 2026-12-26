@@ -1,0 +1,566 @@
+{
+  "lily": {
+    "asset_target": "SK_Lily",
+    "author": "1010浣",
+    "parent_master_unlit": "/Game/ZeroStrafe/Materials/Master/M_Anime_Unlit_Master",
+    "parent_master_lit": "/Game/ZeroStrafe/Materials/Master/M_Anime_ToonLit_Master",
+    "face_slots_exact_14": [
+      {
+        "slot_pattern": "^face$",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": false,
+        "roughness": 0.85,
+        "metallic": 0.0,
+        "specular": 0.1,
+        "emissive_boost": 1.05,
+        "notes": "主面部皮肤，在Lumen写实废土中用Unlit+轻度方向光SDF混合彻底杜绝鼻梁脏影与恐怖谷发黑"
+      },
+      {
+        "slot_pattern": "^eye$",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": false,
+        "roughness": 0.2,
+        "metallic": 0.0,
+        "specular": 0.5,
+        "emissive_boost": 1.15,
+        "notes": "虹膜底色，轻微提亮Emissive保证在废墟暗部也有通透神采"
+      },
+      {
+        "slot_pattern": "^eye hi2$",
+        "shading_model": "Unlit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.1,
+        "metallic": 0.0,
+        "specular": 0.0,
+        "emissive_boost": 1.6,
+        "notes": "第二层眼神高光片，关闭阴影与深度写入(DisableDepthTest谨慎按需开启)，防止被眼白裁切"
+      },
+      {
+        "slot_pattern": "^hi$",
+        "shading_model": "Unlit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.1,
+        "metallic": 0.0,
+        "specular": 0.0,
+        "emissive_boost": 1.8,
+        "notes": "主眼神高光点，强自发光保持二次元亮晶晶瞳孔高光"
+      },
+      {
+        "slot_pattern": "^teeth$",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": false,
+        "roughness": 0.4,
+        "metallic": 0.0,
+        "specular": 0.3,
+        "emissive_boost": 0.95,
+        "notes": "口腔牙齿，亮度略低于1.0防止张嘴时惨白刺眼"
+      },
+      {
+        "slot_pattern": "^舌头$",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": false,
+        "roughness": 0.65,
+        "metallic": 0.0,
+        "specular": 0.2,
+        "emissive_boost": 0.85,
+        "notes": "口腔舌头与内壁，压低亮度营造口腔自然暗部层次"
+      },
+      {
+        "slot_pattern": "^眉口$",
+        "shading_model": "Unlit",
+        "blend_mode": "Masked",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.8,
+        "metallic": 0.0,
+        "specular": 0.1,
+        "emissive_boost": 0.95,
+        "notes": "眉毛与嘴部描线，OpacityMaskClipValue设为0.35，确保越肩或正面近景线条锐利"
+      },
+      {
+        "slot_pattern": "^睫毛$",
+        "shading_model": "Unlit",
+        "blend_mode": "Masked",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.8,
+        "metallic": 0.0,
+        "specular": 0.1,
+        "emissive_boost": 0.9,
+        "notes": "上下睫毛片，必须开启TwoSided并关闭CastShadow避免在眼白上投射黑色块状硬影"
+      },
+      {
+        "slot_pattern": "^bai$",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": false,
+        "roughness": 0.3,
+        "metallic": 0.0,
+        "specular": 0.2,
+        "emissive_boost": 1.0,
+        "notes": "主眼白层，Unlit防止眼窝被Lumen环境光遮蔽变灰"
+      },
+      {
+        "slot_pattern": "^bai2$",
+        "shading_model": "Unlit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.3,
+        "metallic": 0.0,
+        "specular": 0.2,
+        "emissive_boost": 1.0,
+        "notes": "眼白阴影/渐变覆盖层，使用Alpha混合保留柔美眼睑过渡"
+      },
+      {
+        "slot_pattern": "^Cheek$",
+        "shading_model": "Unlit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.9,
+        "metallic": 0.0,
+        "specular": 0.0,
+        "emissive_boost": 1.0,
+        "notes": "脸颊红晕贴片，默认OpacityMultiplier设0.65，严禁投射阴影"
+      },
+      {
+        "slot_pattern": "^emo1$",
+        "shading_model": "Unlit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.9,
+        "metallic": 0.0,
+        "specular": 0.0,
+        "emissive_boost": 1.0,
+        "notes": "MMD特殊表情叠加片1（如黑线/汗滴），默认OpacityMultiplier=0.0隐藏，仅在受击/彩蛋时驱动显示"
+      },
+      {
+        "slot_pattern": "^emo43$",
+        "shading_model": "Unlit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.9,
+        "metallic": 0.0,
+        "specular": 0.0,
+        "emissive_boost": 1.0,
+        "notes": "MMD特殊表情叠加片43（害羞/惊恐符号），默认OpacityMultiplier=0.0隐藏"
+      },
+      {
+        "slot_pattern": "^emo目$",
+        "shading_model": "Unlit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.9,
+        "metallic": 0.0,
+        "specular": 0.0,
+        "emissive_boost": 1.2,
+        "notes": "MMD特殊眼部表情叠加片（星星眼/蚊香眼），默认OpacityMultiplier=0.0隐藏"
+      }
+    ],
+    "body_cloth_hair_templates_20": [
+      {
+        "slot_pattern": "(?i).*(body|skin|肌|体|手|脚).*",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "roughness": 0.85,
+        "metallic": 0.0,
+        "specular": 0.12,
+        "emissive_boost": 1.02,
+        "notes": "躯干与四肢皮肤，与face色温保持完全一致防止脖子色差，开启CastShadow在地面留人形影"
+      },
+      {
+        "slot_pattern": "(?i).*(hair_front|bang|前髪|刘海).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.55,
+        "metallic": 0.0,
+        "specular": 0.35,
+        "emissive_boost": 0.25,
+        "notes": "前刘海，关闭CastShadow防止在脸上割出难看的锯齿黑影，叠0.25自发光提亮暗部"
+      },
+      {
+        "slot_pattern": "(?i).*(hair_back|hair|髪|发|呆毛).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.52,
+        "metallic": 0.0,
+        "specular": 0.4,
+        "emissive_boost": 0.22,
+        "notes": "主长发与后发，配合天使环高光贴图与黄昏逆光边缘光增强层次感"
+      },
+      {
+        "slot_pattern": "(?i).*(hair_alpha|hair_tip|发梢透明).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Masked",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.55,
+        "metallic": 0.0,
+        "specular": 0.35,
+        "emissive_boost": 0.22,
+        "notes": "带镂空Alpha的发梢，使用Masked模式避免Translucent在UE5中出现排序穿帮"
+      },
+      {
+        "slot_pattern": "(?i).*(dress|cloth_main|上衣|裙|服).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.78,
+        "metallic": 0.0,
+        "specular": 0.25,
+        "emissive_boost": 0.12,
+        "notes": "主体棉麻/呢料服装，开启TwoSided防止裙摆翻飞时内侧消失"
+      },
+      {
+        "slot_pattern": "(?i).*(skirt_inner|lining|内衬|里布).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.85,
+        "metallic": 0.0,
+        "specular": 0.15,
+        "emissive_boost": 0.08,
+        "notes": "裙子内衬，降低高光避免强光穿透发亮"
+      },
+      {
+        "slot_pattern": "(?i).*(silk|satin|ribbon|丝带|蝴蝶结|飘带).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.38,
+        "metallic": 0.05,
+        "specular": 0.55,
+        "emissive_boost": 0.15,
+        "notes": "丝绸质感飘带，低粗糙度呈现柔和缎面高光"
+      },
+      {
+        "slot_pattern": "(?i).*(lace|mesh|frill|蕾丝|花边|镂空).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Masked",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.72,
+        "metallic": 0.0,
+        "specular": 0.25,
+        "emissive_boost": 0.12,
+        "notes": "蕾丝花边，采用Masked(Clip=0.4)保证TSR抗锯齿下清晰不糊"
+      },
+      {
+        "slot_pattern": "(?i).*(gauze|veil|sheer|薄纱|半透).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Translucent",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.65,
+        "metallic": 0.0,
+        "specular": 0.3,
+        "emissive_boost": 0.15,
+        "notes": "半透明薄纱袖或裙摆外纱，SurfaceTranslucencyVolume光照模式保证接住黄昏暖光"
+      },
+      {
+        "slot_pattern": "(?i).*(leather|belt|glove|皮|腰带|手套).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "roughness": 0.42,
+        "metallic": 0.05,
+        "specular": 0.5,
+        "emissive_boost": 0.08,
+        "notes": "皮革腰带与战术手套，持枪近景中增强质感对比"
+      },
+      {
+        "slot_pattern": "(?i).*(stocking|sock|legwear|丝袜|袜).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "roughness": 0.62,
+        "metallic": 0.0,
+        "specular": 0.32,
+        "emissive_boost": 0.14,
+        "notes": "丝袜/腿袜，可叠加轻微Fresnel边缘透肉色模拟真实织物厚度"
+      },
+      {
+        "slot_pattern": "(?i).*(shoe|boot|heel|鞋|靴).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "roughness": 0.36,
+        "metallic": 0.1,
+        "specular": 0.55,
+        "emissive_boost": 0.06,
+        "notes": "硬质鞋靴与漆皮部分，贴近地面接收废墟泥尘反光"
+      },
+      {
+        "slot_pattern": "(?i).*(gold|brass|金|金边|金饰).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.24,
+        "metallic": 0.92,
+        "specular": 0.8,
+        "emissive_boost": 0.1,
+        "notes": "服饰金色镶边与纽扣，在Lumen下自动反射黄昏天光，质感高级"
+      },
+      {
+        "slot_pattern": "(?i).*(silver|metal|steel|银|金属|扣|链).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.28,
+        "metallic": 0.9,
+        "specular": 0.75,
+        "emissive_boost": 0.08,
+        "notes": "银色拉链、胸针与配饰金属件"
+      },
+      {
+        "slot_pattern": "(?i).*(gem|crystal|jewel|宝石|水晶|玉).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "roughness": 0.08,
+        "metallic": 0.15,
+        "specular": 0.95,
+        "emissive_boost": 0.85,
+        "notes": "高反光宝石饰品，与手里达妮娅水晶龙步枪形成材质呼应"
+      },
+      {
+        "slot_pattern": "(?i).*(pearl|bead|珍珠|圆珠).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "roughness": 0.16,
+        "metallic": 0.2,
+        "specular": 0.85,
+        "emissive_boost": 0.2,
+        "notes": "珍珠质感装饰，低粗糙度加柔和自发光"
+      },
+      {
+        "slot_pattern": "(?i).*(glow|emissive|light|发光|声痕|星标).*",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": false,
+        "roughness": 0.2,
+        "metallic": 0.0,
+        "specular": 0.5,
+        "emissive_boost": 4.5,
+        "notes": "角色声痕或能量装饰件，触发Lumen轻量Bloom成为背影视觉亮点"
+      },
+      {
+        "slot_pattern": "(?i).*(headwear|hairpin|hat|头饰|发卡|发箍).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.32,
+        "metallic": 0.45,
+        "specular": 0.65,
+        "emissive_boost": 0.15,
+        "notes": "头部固定发饰，偏半金属漆面质感"
+      },
+      {
+        "slot_pattern": "(?i).*(fur|plush|fluff|毛绒|绒球).*",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "roughness": 0.95,
+        "metallic": 0.0,
+        "specular": 0.1,
+        "emissive_boost": 0.12,
+        "notes": "毛绒装饰边，高粗糙度消除塑料感"
+      },
+      {
+        "slot_pattern": "(?i).*(outline|edge|描边|轮廓).*",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": false,
+        "roughness": 1.0,
+        "metallic": 0.0,
+        "specular": 0.0,
+        "emissive_boost": 0.0,
+        "notes": "若PMX自带反法线描边壳，关闭CastShadow并用深棕/深紫替纯黑；如使用后处理描边则直接隐藏此槽"
+      }
+    ]
+  },
+  "hero_rifle": {
+    "asset_target": "SM_HeroRifle",
+    "starmap_texture": "/Game/ZeroStrafe/Textures/Weapons/dania_stars",
+    "uv_channels": {
+      "Rifle_UV": 0,
+      "Dania_Surface": 1,
+      "Starmap": 2
+    },
+    "material_slots": [
+      {
+        "slot_name": "M_Rifle_PearlPink",
+        "shading_model": "ClearCoat",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "base_color_linear": [
+          0.92,
+          0.72,
+          0.79,
+          1.0
+        ],
+        "metallic": 0.18,
+        "roughness": 0.22,
+        "specular": 0.65,
+        "clear_coat": 0.92,
+        "clear_coat_roughness": 0.08,
+        "emissive_color_linear": [
+          0.95,
+          0.68,
+          0.8,
+          1.0
+        ],
+        "emissive_boost": 0.35,
+        "primary_uv_index": 1,
+        "starmap_uv_index": 2,
+        "starmap_blend_weight": 0.25,
+        "notes": "珍珠粉陶瓷机匣与护木外壳：启用ClearCoat双层清漆模拟高端车漆珠光；以0.25权重在UV2叠加dania_stars.png暗纹，F键检视转角度时隐约浮现星盘微光"
+      },
+      {
+        "slot_name": "M_Rifle_IceBlue",
+        "shading_model": "ClearCoat",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": true,
+        "base_color_linear": [
+          0.42,
+          0.84,
+          1.0,
+          1.0
+        ],
+        "metallic": 0.05,
+        "roughness": 0.06,
+        "specular": 0.95,
+        "opacity": 0.76,
+        "refraction_ior": 1.38,
+        "fresnel_exponent": 3.2,
+        "fresnel_rim_color": [
+          0.75,
+          0.96,
+          1.0,
+          1.0
+        ],
+        "emissive_color_linear": [
+          0.3,
+          0.78,
+          1.0,
+          1.0
+        ],
+        "emissive_boost": 2.4,
+        "primary_uv_index": 1,
+        "starmap_uv_index": 2,
+        "starmap_blend_weight": 0.45,
+        "notes": "水晶龙鳞与冰蓝嵌板：因该槽同时覆盖弹匣/机匣实心内凹件，默认改用Opaque+ClearCoat防止穿帮；若仅需龙体半透明请在材质中按顶点色或独立子槽拆分。",
+        "clear_coat": 0.9,
+        "clear_coat_roughness": 0.05
+      },
+      {
+        "slot_name": "M_Rifle_DarkMetal",
+        "shading_model": "DefaultLit",
+        "blend_mode": "Opaque",
+        "two_sided": false,
+        "cast_shadow": true,
+        "base_color_linear": [
+          0.06,
+          0.07,
+          0.09,
+          1.0
+        ],
+        "metallic": 0.92,
+        "roughness": 0.3,
+        "specular": 0.75,
+        "anisotropy": 0.35,
+        "emissive_color_linear": [
+          0.18,
+          0.55,
+          0.85,
+          1.0
+        ],
+        "emissive_boost": 0.15,
+        "primary_uv_index": 0,
+        "starmap_uv_index": 2,
+        "starmap_blend_weight": 0.12,
+        "notes": "冷钢枪管、皮卡汀尼导轨、枪机与弹匣骨架：主贴图走UV0(Rifle_UV)保持机加工金属拉丝感，极低权重读取UV2星图作为微弱激光蚀刻纹理，压住整枪重心不发飘"
+      },
+      {
+        "slot_name": "M_Rifle_EmissiveCore",
+        "shading_model": "Unlit",
+        "blend_mode": "Opaque",
+        "two_sided": true,
+        "cast_shadow": false,
+        "base_color_linear": [
+          0.55,
+          0.9,
+          1.0,
+          1.0
+        ],
+        "metallic": 0.0,
+        "roughness": 0.15,
+        "specular": 0.5,
+        "emissive_color_linear": [
+          0.45,
+          0.88,
+          1.0,
+          1.0
+        ],
+        "emissive_boost": 9.5,
+        "emissive_boost_range_recommended": [
+          5.0,
+          12.0
+        ],
+        "primary_uv_index": 2,
+        "starmap_uv_index": 2,
+        "starmap_blend_weight": 1.0,
+        "starmap_panner_speed": [
+          0.03,
+          -0.015
+        ],
+        "pulse_sine_period_sec": 2.4,
+        "pulse_min_max": [
+          6.5,
+          11.5
+        ],
+        "notes": "达妮娅星盘核心与龙脊能量导管：严格采样UV2(Starmap)读取dania_stars.png，默认自发光强度9.5(在5-12区间内，配合2.4秒呼吸脉冲在6.5-11.5间律动)，开火瞬间蓝图临时拉至12.0增强枪械爆发反馈"
+      }
+    ]
+  }
+}

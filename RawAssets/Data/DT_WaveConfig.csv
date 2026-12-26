@@ -1,0 +1,11 @@
+Name,WaveIndex,SpawnGroup,EnemyRowName,Count,SpawnIntervalSec,DelayAfterWaveSec,BossFlag,Notes
+W1_G1,1,SG_NorthGate,iM,4,1.5,0.0,false,"第1波先遣队：北门连续刷新4名跑打iM"
+W1_G2,1,SG_EastGasStation,iM,4,1.5,5.0,false,"第1波侧翼队：加油站侧翼4名iM，全清后等5秒进第2波"
+W2_G1,2,SG_NorthGate,iM,5,1.2,0.0,false,"第2波前排压制：5名iM高速横移"
+W2_G2,2,SG_WestOverpass,NiKo,2,3.0,0.0,false,"第2波精英：断桥西侧2名NiKo"
+W2_G3,2,SG_HighBridge,ZywOo,1,0.0,6.0,false,"第2波高台狙击：断桥高台1名ZywOo，全清后等6秒进第3波"
+W3_G1,3,SG_BossPlaza,PhoebeChibi,1,0.0,0.0,true,"第3波Boss之一：菲比啾比于北侧广场登场"
+W3_G2,3,SG_BossPlaza,PhrolovaChibi,1,2.0,0.0,true,"第3波Boss之二：间隔2秒弗糯糯登场"
+W3_G3,3,SG_EastGasStation,iM,4,2.5,0.0,false,"第3波护卫小怪：加油站补刷4名iM"
+W3_G4,3,SG_WestOverpass,NiKo,1,0.0,0.0,false,"第3波护卫精英：断桥西侧1名NiKo"
+W3_G5,3,SG_HighBridge,ZywOo,1,0.0,8.0,false,"第3波高台狙击：断桥高台1名ZywOo，全清后等8秒结算"

@@ -1,0 +1,509 @@
+{
+  "project": "Project_Zero_Strafe",
+  "version": "V0.2",
+  "output_dir": "RawAssets/Audio/VO/",
+  "sample_rate_hz": 48000,
+  "total_count": 50,
+  "voices": [
+    {
+      "id": "VO_01",
+      "file_name": "vo_im_spawn_01.wav",
+      "speaker": "iM",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+18%",
+      "pitch": "+6Hz",
+      "text": "急停？那是什么，能吃吗？按住方向键全速跑打就完事了！"
+    },
+    {
+      "id": "VO_02",
+      "file_name": "vo_im_spawn_02.wav",
+      "speaker": "iM",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+20%",
+      "pitch": "+8Hz",
+      "text": "别躲在掩体后面了，键盘松开算我输，阿努比斯模式启动！"
+    },
+    {
+      "id": "VO_03",
+      "file_name": "vo_im_hit_01.wav",
+      "speaker": "iM",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+22%",
+      "pitch": "+9Hz",
+      "text": "哎哟！打中了又怎样，我的横移脚步绝对不会停！"
+    },
+    {
+      "id": "VO_04",
+      "file_name": "vo_im_hit_02.wav",
+      "speaker": "iM",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+18%",
+      "pitch": "+7Hz",
+      "text": "好痛！那把达妮娅步枪威力怎么这么离谱，但我还在飘移！"
+    },
+    {
+      "id": "VO_05",
+      "file_name": "vo_im_easter_01.wav",
+      "speaker": "iM",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+24%",
+      "pitch": "+10Hz",
+      "text": "零急停超频！速度拉满，弹道随缘，主打一个信息枪心理压迫！"
+    },
+    {
+      "id": "VO_06",
+      "file_name": "vo_im_easter_02.wav",
+      "speaker": "iM",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+22%",
+      "pitch": "+8Hz",
+      "text": "兄弟们别停步，给我把全速拉枪的气势跑出来！"
+    },
+    {
+      "id": "VO_07",
+      "file_name": "vo_im_kill_01.wav",
+      "speaker": "iM",
+      "trigger": "kill_player",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+16%",
+      "pitch": "+6Hz",
+      "text": "看吧！谁说跑打不能当突破手？这就叫顶级信息枪！"
+    },
+    {
+      "id": "VO_08",
+      "file_name": "vo_im_death_01.wav",
+      "speaker": "iM",
+      "trigger": "death",
+      "edge_tts_voice": "zh-CN-YunxiNeural",
+      "rate": "+8%",
+      "pitch": "+2Hz",
+      "text": "可恶，我明明一秒钟都没急停，怎么还是倒下了……"
+    },
+    {
+      "id": "VO_09",
+      "file_name": "vo_niko_spawn_01.wav",
+      "speaker": "NiKo",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "+4%",
+      "pitch": "-4Hz",
+      "text": "沙鹰已经上膛，正面出来对枪，让我看看你的定位。"
+    },
+    {
+      "id": "VO_10",
+      "file_name": "vo_niko_spawn_02.wav",
+      "speaker": "NiKo",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "+6%",
+      "pitch": "-3Hz",
+      "text": "这把首杀归我了，别想在断桥底下耍花招。"
+    },
+    {
+      "id": "VO_11",
+      "file_name": "vo_niko_hit_01.wav",
+      "speaker": "NiKo",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "+10%",
+      "pitch": "-2Hz",
+      "text": "哼，有点准头，但还不够看。"
+    },
+    {
+      "id": "VO_12",
+      "file_name": "vo_niko_hit_02.wav",
+      "speaker": "NiKo",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "+12%",
+      "pitch": "+0Hz",
+      "text": "谁在侧面蹭我护甲？有本事站到我正前方！"
+    },
+    {
+      "id": "VO_13",
+      "file_name": "vo_niko_easter_01.wav",
+      "speaker": "NiKo",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "+20%",
+      "pitch": "+6Hz",
+      "text": "什么？！背身三枪全空？！这弹道绝对有鬼，气死我了！"
+    },
+    {
+      "id": "VO_14",
+      "file_name": "vo_niko_easter_02.wav",
+      "speaker": "NiKo",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "+18%",
+      "pitch": "+5Hz",
+      "text": "天堂背身又马了！我准星明明架在后脑勺上！这桌子没法拍了！"
+    },
+    {
+      "id": "VO_15",
+      "file_name": "vo_niko_kill_01.wav",
+      "speaker": "NiKo",
+      "trigger": "kill_player",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "+2%",
+      "pitch": "-5Hz",
+      "text": "正面交火，你毫无胜算，干净利落的一发带走。"
+    },
+    {
+      "id": "VO_16",
+      "file_name": "vo_niko_death_01.wav",
+      "speaker": "NiKo",
+      "trigger": "death",
+      "edge_tts_voice": "zh-CN-YunjianNeural",
+      "rate": "-4%",
+      "pitch": "-6Hz",
+      "text": "又是绕背……我的冠军梦和手感，全碎在这片废墟里了……"
+    },
+    {
+      "id": "VO_17",
+      "file_name": "vo_zywoo_spawn_01.wav",
+      "speaker": "ZywOo",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "-4%",
+      "pitch": "-3Hz",
+      "text": "高台视野极佳，红色激光已经锁定你，建议立刻寻找掩体。"
+    },
+    {
+      "id": "VO_18",
+      "file_name": "vo_zywoo_spawn_02.wav",
+      "speaker": "ZywOo",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "-2%",
+      "pitch": "-2Hz",
+      "text": "大狙就位，谁先离开混凝土掩体，谁就先出局。"
+    },
+    {
+      "id": "VO_19",
+      "file_name": "vo_zywoo_hit_01.wav",
+      "speaker": "ZywOo",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "-2Hz",
+      "text": "距离还很安全，调整呼吸，继续瞄准。"
+    },
+    {
+      "id": "VO_20",
+      "file_name": "vo_zywoo_hit_02.wav",
+      "speaker": "ZywOo",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "+2%",
+      "pitch": "-1Hz",
+      "text": "有点痛，但还不足以打断我的拉栓节奏。"
+    },
+    {
+      "id": "VO_21",
+      "file_name": "vo_zywoo_easter_01.wav",
+      "speaker": "ZywOo",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "+6%",
+      "pitch": "+2Hz",
+      "text": "队友全倒了？很好，现在正式进入我的残局个人时间。"
+    },
+    {
+      "id": "VO_22",
+      "file_name": "vo_zywoo_easter_02.wav",
+      "speaker": "ZywOo",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "+8%",
+      "pitch": "+3Hz",
+      "text": "残局觉醒启动！移速提升，拉栓冷却减半，祝你好运。"
+    },
+    {
+      "id": "VO_23",
+      "file_name": "vo_zywoo_kill_01.wav",
+      "speaker": "ZywOo",
+      "trigger": "kill_player",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "-4%",
+      "pitch": "-4Hz",
+      "text": "白闪之后的两百毫秒，就是生与死的界限。"
+    },
+    {
+      "id": "VO_24",
+      "file_name": "vo_zywoo_death_01.wav",
+      "speaker": "ZywOo",
+      "trigger": "death",
+      "edge_tts_voice": "zh-CN-YunyangNeural",
+      "rate": "-6%",
+      "pitch": "-5Hz",
+      "text": "完美的翻滚无敌帧时机……这次残局，我认输了。"
+    },
+    {
+      "id": "VO_25",
+      "file_name": "vo_phoebe_spawn_01.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+10%",
+      "pitch": "+14Hz",
+      "text": "啾比！今天的废土海风真温和呀，准备接住菲比的泰山压顶吧！"
+    },
+    {
+      "id": "VO_26",
+      "file_name": "vo_phoebe_spawn_02.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+12%",
+      "pitch": "+16Hz",
+      "text": "异端退散！圆滚滚的菲比啾比空降竞技场啦！"
+    },
+    {
+      "id": "VO_27",
+      "file_name": "vo_phoebe_hit_01.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+14%",
+      "pitch": "+18Hz",
+      "text": "啾哇！不准拿亮晶晶的达妮娅步枪打我圆润的脸蛋！"
+    },
+    {
+      "id": "VO_28",
+      "file_name": "vo_phoebe_hit_02.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+12%",
+      "pitch": "+15Hz",
+      "text": "弹开啦弹开啦，其实还是有一点点痛的说！"
+    },
+    {
+      "id": "VO_29",
+      "file_name": "vo_phoebe_easter_01.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+16%",
+      "pitch": "+18Hz",
+      "text": "海风温和，物理超度！看我巨大化跃起，环形冲击波砸地！"
+    },
+    {
+      "id": "VO_30",
+      "file_name": "vo_phoebe_easter_02.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+14%",
+      "pitch": "+16Hz",
+      "text": "圣光旋转弹幕全开！在啾比的耀眼光环里起舞吧！"
+    },
+    {
+      "id": "VO_31",
+      "file_name": "vo_phoebe_kill_01.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "kill_player",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+10%",
+      "pitch": "+15Hz",
+      "text": "被圆滚滚压扁的滋味怎么样呀？菲比啾比大胜利！"
+    },
+    {
+      "id": "VO_32",
+      "file_name": "vo_phoebe_death_01.wav",
+      "speaker": "PhoebeChibi",
+      "trigger": "death",
+      "edge_tts_voice": "zh-CN-XiaoyiNeural",
+      "rate": "+4%",
+      "pitch": "+12Hz",
+      "text": "呜哇，啾比被打成扁扁的煎饼了，先溜回去休息啦……"
+    },
+    {
+      "id": "VO_33",
+      "file_name": "vo_phrolova_spawn_01.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+6%",
+      "pitch": "+12Hz",
+      "text": "弗糯糯登场！把这片废墟里的家伙全撞成休止符吧！"
+    },
+    {
+      "id": "VO_34",
+      "file_name": "vo_phrolova_spawn_02.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "spawn",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+8%",
+      "pitch": "+14Hz",
+      "text": "别看我软糯糯的，撞到墙上弹回来可是超级疼的哦！"
+    },
+    {
+      "id": "VO_35",
+      "file_name": "vo_phrolova_hit_01.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+10%",
+      "pitch": "+15Hz",
+      "text": "唔呀！反弹失败了，不准瞄准我的头顶开枪！"
+    },
+    {
+      "id": "VO_36",
+      "file_name": "vo_phrolova_hit_02.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "hit",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+12%",
+      "pitch": "+14Hz",
+      "text": "痛痛飞走！再打我，下一秒我就把你撞上天！"
+    },
+    {
+      "id": "VO_37",
+      "file_name": "vo_phrolova_easter_01.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+15%",
+      "pitch": "+16Hz",
+      "text": "软糯弹球超频冲撞！废墟的每一面混凝土墙都是我的跳板！"
+    },
+    {
+      "id": "VO_38",
+      "file_name": "vo_phrolova_easter_02.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "easter_egg",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+12%",
+      "pitch": "+14Hz",
+      "text": "残响终章奏响！感受范围音符连环爆破的节奏吧！"
+    },
+    {
+      "id": "VO_39",
+      "file_name": "vo_phrolova_kill_01.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "kill_player",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+8%",
+      "pitch": "+13Hz",
+      "text": "全垒打！糯糯弹球大成功，下次记得及时按翻滚哦！"
+    },
+    {
+      "id": "VO_40",
+      "file_name": "vo_phrolova_death_01.wav",
+      "speaker": "PhrolovaChibi",
+      "trigger": "death",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+2%",
+      "pitch": "+10Hz",
+      "text": "泄气啦……滚不动了……今天的演奏会就到此为止吧……"
+    },
+    {
+      "id": "VO_41",
+      "file_name": "vo_sys_wave_01_start.wav",
+      "speaker": "System",
+      "trigger": "wave_1_start",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+2%",
+      "pitch": "-6Hz",
+      "text": "第一波次启动，检测到八名零急停跑打目标，请利用燃料桶与掩体迎击。"
+    },
+    {
+      "id": "VO_42",
+      "file_name": "vo_sys_wave_02_start.wav",
+      "speaker": "System",
+      "trigger": "wave_2_start",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+2%",
+      "pitch": "-6Hz",
+      "text": "第二波次启动，精英狙击手与沙鹰突击手已入场，注意断桥高台激光预警。"
+    },
+    {
+      "id": "VO_43",
+      "file_name": "vo_sys_wave_03_start.wav",
+      "speaker": "System",
+      "trigger": "wave_3_start",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+4%",
+      "pitch": "-6Hz",
+      "text": "最终波次警报，北侧广场出现双异常高能信号，全体单位准备决战。"
+    },
+    {
+      "id": "VO_44",
+      "file_name": "vo_sys_wave_clear.wav",
+      "speaker": "System",
+      "trigger": "wave_clear",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+0%",
+      "pitch": "-6Hz",
+      "text": "当前波次目标已全部肃清，请趁间隙完成达妮娅步枪换弹并调整站位。"
+    },
+    {
+      "id": "VO_45",
+      "file_name": "vo_sys_boss_warning.wav",
+      "speaker": "System",
+      "trigger": "boss_warning",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+6%",
+      "pitch": "-7Hz",
+      "text": "高危警告，菲比啾比与弗糯糯同步降临废土广场，注意躲避冲击波与冲撞。"
+    },
+    {
+      "id": "VO_46",
+      "file_name": "vo_sys_niko_whiff_alert.wav",
+      "speaker": "System",
+      "trigger": "niko_easter_egg",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+6%",
+      "pitch": "-5Hz",
+      "text": "战术监测，尼公子背身马枪彩蛋已触发，目标进入两秒拍桌硬直，全力输出！"
+    },
+    {
+      "id": "VO_47",
+      "file_name": "vo_sys_zywoo_clutch_alert.wav",
+      "speaker": "System",
+      "trigger": "zywoo_easter_egg",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+6%",
+      "pitch": "-6Hz",
+      "text": "紧急警报，载物进入残局觉醒状态，移动速度与开火频率大幅飙升！"
+    },
+    {
+      "id": "VO_48",
+      "file_name": "vo_sys_weapon_inspect.wav",
+      "speaker": "System",
+      "trigger": "weapon_inspect",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+0%",
+      "pitch": "-5Hz",
+      "text": "达妮娅星盘与水晶龙步枪状态优良，星图能量核心同步率百分百。"
+    },
+    {
+      "id": "VO_49",
+      "file_name": "vo_sys_victory.wav",
+      "speaker": "System",
+      "trigger": "victory",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "+0%",
+      "pitch": "-5Hz",
+      "text": "三波次全清，废土竞技场肃清完毕，恭喜你制霸代号零急停！"
+    },
+    {
+      "id": "VO_50",
+      "file_name": "vo_sys_defeat.wav",
+      "speaker": "System",
+      "trigger": "defeat",
+      "edge_tts_voice": "zh-CN-XiaoxiaoNeural",
+      "rate": "-4%",
+      "pitch": "-7Hz",
+      "text": "生命体征归零，行动失败，按下重置键即可重新投入废土战区。"
+    }
+  ]
+}

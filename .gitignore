@@ -1,0 +1,47 @@
+# Unreal Engine 5 generated directories
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcworkspace
+*.xcodeproj
+compile_commands.json
+
+# Plugin build artifacts
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# External cloned tools (re-clone via README/ATTRIBUTION)
+Tools/
+
+# External Fab / Megascans imported packs & imported third-party UE assets
+Content/Scene_UnfinishedBuilding/
+Content/ZeroStrafe/Characters/
+Content/ZeroStrafe/Audio/
+Content/ZeroStrafe/Props/
+
+# External raw copyrighted/large assets (do not push third-party models)
+RawAssets/Characters/
+RawAssets/Audio/
+RawAssets/References/
+*.pmx
+*.pmd
+*.vmd
+*.vpd
+*.blend1
+
+# Python / OS noise
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

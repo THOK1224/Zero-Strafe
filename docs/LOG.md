@@ -1,0 +1,110 @@
+# Project: Zero-Strafe 施工日志
+
+> 仅记录已实际实施且经验证（或用户拍板保留）的工程、代码与环境改动。
+
+## 2026-12-21 — 初始化 UE 5.9 C++ 基础工程与协作文档（T0）
+
+- 探测本机环境：UE 5.9.0、Blender 5.3.1、VS Community 2022 17.14（MSVC `14.44.35217.0` / WinSDK `10.0.26100.0`）、Git、Python 3.12。
+- 技术选型：以 UE 5.9 原生 `TP_ThirdPerson` 为底座裁剪冗余 Variant，避免 `Lyra` 重蓝图与第三方 `ActionRoguelike` 的跨版本升级风险。
+- 建立目录结构（`Config/`, `Content/ZeroStrafe/`, `Source/ZeroStrafe/`, `Plugins/`, `Tools/`, `Scripts/`, `RawAssets/`, `docs/`）。
+- 拉取 `KawaiiPhysics`（`20261213-v1.22.1`）与 `blender_mmd_tools`（`v4.5.14`）。
+- 编写 `AGENTS.md`、`README.md`、`docs/SPEC.md`、`docs/LOG.md`、`docs/PLAN.md`、`docs/REPORT.md`、`RawAssets/ATTRIBUTION.md`、`.gitignore`。
+- 编译验证结果（首次）：未通过，因 UE 5.9 缺少 `UE5Rules.dll`。用户修复 UE 5.9 后重跑 `Build.bat ZeroStrafeEditor Win64 Development`，**结果 Succeeded（退出码 0，84/84 actions，210.70s）**，`ZeroStrafe` 与 `KawaiiPhysics` v1.22.1 全部编译通过。
+- 已构建并安装 `mmd_tools`（`v4.5.14`）至 Blender 5.3 扩展目录。
+- 已执行 `git init -b main` 并添加远程 `origin = https://github.com/THOK1224/Zero-Strafe.git`（MVP 前暂不 push）。
+
+## 2026-12-21 — 协作文档规范升级与网页版 Gemini 数据验收
+
+- 按用户约定重构文档体系：`AGENTS.md` 固化 `PLAN to <Agent>` / `REPORT from <Agent>` 与各文档单源职责；新建 `docs/RUNBOOK.md` 与 `docs/HANDOFF.md`；更新 `docs/SPEC.md`、`README.md`、`docs/PLAN.md`（写入 `PLAN to Codex` 的 T6 达妮娅 AKM 枪械规划）。
+- 完成 `docs/REPORT.md` 中 `REPORT from Gemini (Web)` 全部 730 行验收，对照 `Plugins/KawaiiPhysics/Source/KawaiiPhysics/Public/` 实测检出 `OverrideTargetFramerate` 不存在，以及双表数值冲突、“丹尼亚/达妮娅”错字、未立项彩蛋与断桥 Z 基准 5 项问题，记录于 `REPORT from Antigravity`。
+- 按用户授权完成取舍并合并：产出 `RawAssets/Data/{DT_EnemyStats,DT_WeaponStats,DT_WaveConfig}.csv`、`dialogues_and_hud.json`、`README.md`，以及 `docs/REF_CHARACTER_RIGGING.md`、`docs/REF_ARENA_AND_TESTCASES.md`；移除未立项抢烤串彩蛋与第 9 个油桶 `B3_Pair`；清除 `docs/REPORT.md` 中的网页版原始大段内容。
+
+## 2026-12-22 — 素材核查与 T6 达妮娅 AKM 独立验收
+
+- 核查莉莉 `.pmx`、GASP 独立工程（UE 5.9 插件齐且日志确认启动编译正常）、`Content/Scene_UnfinishedBuilding/`（3.13 GB 已完整导入，加入 `.gitignore`）、Mixamo 4 组 FBX、Pixabay 4 个 MP3。
+- 通过 Blender 5.3 headless 独立回读 `SM_HeroRifle.fbx` 并目视审查预览图，T6 验收通过（39,340 面、6 对象、4 材质槽、`0.9018 m` 长、轴向/Pivot 正确；备注 `uvs=0` 后续需补）。
+- 同步更新 `RawAssets/ATTRIBUTION.md`、`README.md`、`docs/PLAN.md`、`docs/REPORT.md`；发现 `.git/` 缺 `objects/` 与 `refs/` 及 `project_zero_strafe.md` 位于 `docs/` 下两项状态异常，待用户确认修复。
+
+## 2026-12-22 — 修复 `.git`、清理初期草稿并发布 MVP 执行计划
+
+- 执行 `git init -b main` 修复损坏的 `.git/` 目录，验证 `origin = https://github.com/THOK1224/Zero-Strafe.git`、`git status --short` 及全部 `.gitignore` 忽略项正常。
+- 将 `project_zero_strafe.md` 遗留细则（`Layered Blend per Bone`、面部防阴影 `Unlit`/`Cast Shadow` 关闭/SDF、黄昏暖光或冷蓝光+雾效+PPV）补入 `docs/REF_CHARACTER_RIGGING.md` 与 `docs/SPEC.md`，随后删除 `docs/project_zero_strafe.md` 并清理 `AGENTS.md`/`README.md`/`docs/SPEC.md` 中的旧引用。
+- 重写 `docs/PLAN.md` 为完整 MVP 执行计划（`M1–M5` 给 Codex、`S1–S2` 给 dsh、验收/V0.2 给 Antigravity、Boss/TTS/录屏给用户）。
+
+## 2026-12-22 — 归档 Codex（T6 多版 + M1–M5）、dsh（S1–S2）与 V0.2 规划，升级文档协作规范
+
+- **归档 Codex 成果（经 Antigravity 审核确认）**：
+  - 达妮娅 AKM 步枪补齐 `Rifle_UV`（主版 39,340 面）并产出表面精修版（`dania_detail/`）与星盘水晶龙版（`dania_astral/`，37,952 面，3 层 UV），`check_rifle_fbx.py --require-uv` 均 9/9 通过（旧版 `build_ak47.py` / `ak47_v2/` 已停用保留）。
+  - 落地 M1–M5 全部 C++ 核心文件（`Source/ZeroStrafe/`：DataTypes、Combat、Character、GameMode、WaveManager、ExplosiveBarrel、EnemyBase、BossBase、HUD、CombatTests、ArenaTests）及 `Scripts/ue/setup_mvp_arena.py`，生成 `Content/ZeroStrafe/Maps/Lvl_MVPArena.umap`（5 组 11 点、8 油桶）。编译与 PIE 自动化测试通过。
+  - 审核检出 4 项待 Antigravity 后续修复项（未改代码）：`ZeroStrafeBossBase.cpp` 跃起胶囊受击盒错位、`Ring`/`Fuse` 伤害判定缺陷、`ZeroStrafeEnemyBase.cpp` ZywOo 断视线红线穿墙、`ZeroStrafeArenaTests.cpp` NiKo 119°/121° 弱断言。
+- **归档 dsh 成果（经 Antigravity 独立复测通过）**：
+  - 交付 `Scripts/tests/build_and_check.ps1`、`check_rifle_fbx.py`、`validate_data_tables.py`。独立复测：在 `G:\Workspace\UE_5.9` 下构建通过（2.8s，过滤 1 条 Fab 警告）、数据表 54/54 通过、步枪 FBX 9/9 通过；仅默认 `-EngineRoot` 待同步为 `G:\Workspace\UE_5.9`。
+- **归档并行 Antigravity 会话成果（已核实）**：
+  - 完成莉莉 1.05 `.pmx`、双 Q 版 Boss（`PhoebeJobbi/`、`Fronuo/`，作者 `木子恶魔 / MZEM`）、Mixamo 与 `Scene_UnfinishedBuilding` 只读实测，产出 `docs/V02_PLAN.md` 并更新 `RawAssets/ATTRIBUTION.md` 与 `docs/REF_CHARACTER_RIGGING.md`。
+- **环境与文档规范升级**：
+  - 同步 UE 5.9 新路径 `G:\Workspace\UE_5.9`、GASP 新路径 `O:\VS Code Community\Documents\FabLibrary\GameAnimationSample`。
+  - 在 `AGENTS.md` 固化：仅主代理 Antigravity 可改项目文档（其他代理仅改 `docs/REPORT.md` 自身区）；`PLAN`/`REPORT`/`HANDOFF` 每区仅保留最近 3 条、历史归档进 `docs/LOG.md`；`REPORT.md` 按三个 harness 分区；Codex 仅做 code review + 跑脚本 + 修简单问题，复杂测试/日志排查/复杂修复归 Antigravity。
+
+## 2026-12-22 — 修复 Codex 移交及审查检出的全部 5+1 项问题
+
+- `Source/ZeroStrafe/ZeroStrafeBossBase.h/.cpp`：菲比 `ESkill::Slam` 切 `MOVE_Flying` 同步驱动 Actor/胶囊体并锁预警圈于起跳地面 `SlamGroundZ`；`ESkill::Ring` 改为波前环带判定（避免空中躲避提前锁死 `bHit`）；`ESkill::Fuse` 改为 3D 球心距离判定（跳跃不可躲）。
+- `Source/ZeroStrafe/ZeroStrafeEnemyBase.h/.cpp`：ZywOo 红激光锁定阶段 `!bVisible` 立即取消锁定并恢复找视线；增加 `GetPendingWhiffs`、`IsWhiffStunned`、`IsWhiffOnCooldown` 只读查询。
+- `Source/ZeroStrafe/ZeroStrafeArenaTests.cpp`：升级 NiKo 状态机真实断言（119° 不触、121° 触发 3 发马枪、进入硬直、冷却期再打 121° 不重触）。
+- `Scripts/tests/build_and_check.ps1:15`：默认 `-EngineRoot` 同步为 `G:\Workspace\UE_5.9`。
+- `Config/DefaultEngine.ini:8`：补充 `+PackageRedirects=(OldName="/Script/TP_ThirdPerson",NewName="/Script/ZeroStrafe")`，彻底消除 `BP_ThirdPersonPlayerController` 缺失包警告。
+- 验证通过：`build_and_check.ps1`（默认参数）退出码 `0`（`243.2s`，8/8 actions，过滤 1 条 Fab 警告）；UE NullRHI 自动化测试（`Saved/Logs/AntigravityFixTest.log`）退出码 `0`，`ZeroStrafe.Arena.Playthrough`（`Victory score=5300`）与 `ZeroStrafe.Combat.Rules` 均 `Success`，0 Error / 0 Warning。
+- 待人工/专项补验：菲比跃起空中受击、`Ring` 途中落地再判、`Fuse` 跳起不可躲及 ZywOo 躲掩体断锁日志。
+
+## 2026-12-22 — V2-1 莉莉与双 Q 版 Boss Blender 5.3 预处理导出
+
+- 新增 `Scripts/blender/prepare_lily_pmx.py` 与 `Scripts/blender/prepare_boss_fbx.py`，输出至 `RawAssets/Characters/{Lily,Bosses}/Export/`（已确认被 `.gitignore` 忽略）。
+- `SK_Lily.fbx`（`17.88 MB`）：`223,515` 三角面、4 套 UV、34 材质槽（重连 `mmd_base_tex → Principled BSDF`，`textures_ref=46, missing=0`）、`1,032` 骨（`leaf_end_bones=0`、无刚体/Joint）、身高 `1.6535 m`、脚底 `Z=0.0`、Morphs `207 → 17`；实测腿部 100% 权重在 `D` 骨（`mmd_tools` 导入后命名为 `足D.L/ひざD.L/足首D.L/足先EX.L` 等），已同步更新 `docs/REF_CHARACTER_RIGGING.md`。
+- `SM_PhoebeChibi.fbx`（`3.92 MB`，`24,742` 面，6 槽，`1.0138 m`，12/12 packed）与 `SM_PhrolovaChibi.fbx`（`2.31 MB`，`32,407` 面，5 槽，`0.9737 m`，11/11 packed）：均从 VRM 1.0 导出为无骨骼 Static Mesh、移除各自多余 `Icosphere`、脚底 `Z=0.0`、保存 PNG 备份至 `Export/textures/` 并重连 `Principled BSDF` 内嵌贴图。
+- 两个脚本 Blender 5.3.1 headless 实跑退出码均为 `0`，内置空场景独立回读均 `PASS`。
+
+## 2026-12-22 — 步枪定版切换（水晶龙版）与 V0.2 方案定案并入 SPEC
+
+- 步枪定版切换：将 `RawAssets/Weapons/HeroRifle/` 原初版文件归档至 `dania_v1/`，将用户选定的星盘水晶龙版（原 `dania_astral/`）迁至根目录并删除空目录；复跑 `Scripts/tests/check_rifle_fbx.py -- --require-uv` 退出码 `0`（`RESULT: PASS 9/9`，37,952 面，3 层 UV，`0.9018 × 0.1215 × 0.4155 m`）。
+- V0.2 预处理拍板并入 `docs/SPEC.md` 第 4 节：莉莉目标身高 `1.65 m`（`scale=0.085`）保留全量 `223,515` 面、207 个 Morphs 精简保留常用眨眼/嘴型、双 Boss 统一由 `.vrm` 导无骨骼 Static Mesh（并删 `糯糯.vrm` 多余 `Icosphere`）；随后删除 `docs/V02_PLAN.md` 并同步 `AGENTS.md`、`README.md`、`docs/PLAN.md`、`docs/HANDOFF.md`、`docs/REPORT.md`、`RawAssets/ATTRIBUTION.md`。
+
+## 2026-12-22 — 归档 V2-1、C-V02-1、S3/S4 审查通过结果，并清洗合并 GEMINI_V02_DUMP
+
+- **归档 Antigravity `V2-1`（经独立复测 25/25 PASS）**：新增 `Scripts/blender/prepare_lily_pmx.py`、`prepare_boss_fbx.py`，导出 `RawAssets/Characters/Lily/Export/SK_Lily.fbx`（1.6535 m / 223,515 面 / 17 Morphs / 34 槽重连 `Principled BSDF` / 保留腿部 `D` 骨）、`RawAssets/Characters/Bosses/Export/SM_{PhoebeChibi,PhrolovaChibi}.fbx`（无骨骼 Static Mesh，去 `Icosphere`，内嵌+备份贴图）。
+- **归档 Codex `C-V02-1`（经审查 + UE NullRHI 自动化回归通过）**：在 `Source/ZeroStrafe/` 实现 `WeaponSocket` 挂接与自动复位、`OnRollStarted/Ended`、`OnResetDynamicsRequested`、`OnReloadStarted`、`OnHitTaken` 委托、`ZeroStrafeGameMode` 正式 StaticMesh/音效软引用及静默回退；`build_and_check.ps1`（2.8s PASS）、`validate_data_tables.py`（54/54 PASS）与 `Saved/Logs/AntigravityCV021Test.log`（`ZeroStrafe.Arena.Playthrough`、`ZeroStrafe.Combat.Rules` 均 `Success`，`Victory score=5300`）全通过。
+- **归档 dsh `S3` + `S4`（经独立复测通过）**：交付 `Scripts/tests/check_v02_assets.py`（25/25 PASS）与 `Scripts/audio/prepare_audio_wav.py`，4 个 Pixabay MP3 均已转为 `48kHz / 16-bit PCM .wav` 存于 `RawAssets/Audio/Export/`。
+- **清洗合并并删除 `docs/GEMINI_V02_DUMP.md`**：对照磁盘 `Content/Scene_UnfinishedBuilding/` 实盘资产纠偏 9 个幻觉网格/贴花名与路径，修正 `Wall_X-1/X1/Y-1/Y1`、删 `B3_Pair`、统一 TTS `48000 Hz` 至 `RawAssets/Audio/VO/`、将 `M_Rifle_IceBlue` 改为安全 `Opaque+ClearCoat`、修复光照拼写；拆分落盘 `RawAssets/Data/v02_{tts_manifest,material_presets,arena_skinning}.json` 与 `docs/REF_DEMO_AND_CREDITS.md`，随后删除原转储文件。
+
+## 2026-12-22 — 归档 V2-2 ~ V2-4 与 S5 审查结果，进入 MVP 最终冲刺
+
+- **归档 Antigravity `V2-2 ~ V2-4`（核查通过）**：新增 `Scripts/ue/import_v02_assets.py` 与 `setup_v02_rig_and_arena.py`；`Content/ZeroStrafe/` 落地 147 文件（`SK_Lily` + 34 精确贴图材质实例、双 Boss、水晶龙步枪 4 材质、红漆油桶、4 音效、Mixamo 4 组动画、`IKRig/RTG` 与 `ABP_Lily` 空壳）；`/Game/ZeroStrafe/Maps/Lvl_MVPArena` 完成废墟换皮与黄昏暖光/体积雾/PPV；`Saved/Logs/V02ArenaRegression.log` 核验 `Playthrough`（`Victory score=5300`）与 `Rules` 均 `Success`，0 Error。
+- **归档 dsh `S5`（独立复测 50/50 通过）**：新增 `Scripts/audio/generate_tts_vo.py`，在 `RawAssets/Audio/VO/` 产出 50 个 `48000 Hz / 16-bit PCM` 梗语音 WAV（独立 Python `wave` 校验 `BAD=0`）。
+- **风险检出**：实测 `git check-ignore` 发现 `Content/ZeroStrafe/{Characters,Audio,Props}/`（含 39.5 MB 莉莉、双 Boss 版权资产及 136 MB Fab 油桶）尚未加入 `.gitignore`，已列为 MVP 提交前必改项；同时将 `docs/PLAN.md` 收口为最短 MVP 冲刺路径（跳过 GASP 迁移，优先编辑器 4 步接通 PIE 试玩与录屏）。
+
+## 2026-12-22 — MVP 自动化收尾（.gitignore、23 组动画重定向、BP 装配与默认地图）
+
+- 更新 `.gitignore` 忽略 `Content/ZeroStrafe/{Characters,Audio,Props}/`；`git check-ignore` 验证第三方模型、音效与 136 MB Fab 油桶全部隔离，待跟踪单文件最大 20 MB。
+- 更新 `Config/DefaultEngine.ini`，将 `GameDefaultMap` 与 `EditorStartupMap` 设为 `/Game/ZeroStrafe/Maps/Lvl_MVPArena.Lvl_MVPArena`。
+- 新增并实跑 `Scripts/ue/finalize_mvp_setup.py`（退出码 `0`）：通过 `IKRetargetBatchOperation.duplicate_and_retarget` 将 23 组内置步枪/冲刺/死亡动画重定向至 `/Game/ZeroStrafe/Characters/Lily/Anims/Lily_*`，并将 `BP_ThirdPersonCharacter` 自动配置为 `SK_Lily` + `ABP_Lily` + `SM_HeroRifle`（scale `(1,1,1)`）编译保存。
+- 回归验证：`Saved/Logs/MVPRetargetRegression.log` 中 `ZeroStrafe.Arena.Playthrough`（`Victory score=5300 t=35.854`）与 `ZeroStrafe.Combat.Rules` 均 `Success`。
+
+## 2026-12-22 — V2-2 ~ V2-4 UE 5.9 自动化导入、材质/IKRig 构建与废墟战区换皮
+
+- 新增 `Scripts/ue/import_v02_assets.py`（支持 `ZS_SKIP_IMPORT=1` 及 `-NullRHI` 延迟材质编译保护）与 `Scripts/ue/setup_v02_rig_and_arena.py`（幂等换皮，支持 `ZS_ARENA_ONLY=1`）。
+- 导入并构建 `Content/ZeroStrafe/` 下 **`146` 个 `.uasset` + `1` 个换皮 `Lvl_MVPArena.umap`**：
+  - 导入 `SK_Lily`（17 Morphs）、`SM_PhoebeChibi`、`SM_PhrolovaChibi`、`SM_HeroRifle`（水晶龙版）+ `dania_stars`、4 个 48kHz WAV 音效、Mixamo 骨架与 4 组动画；复制红漆油桶至 `/Game/ZeroStrafe/Props/SM_Ind_Fac_Container_Drum_Metal_Worn_02`。
+  - 构建 8 个二次元母材质、34/34 精确绑贴图的 `MI_Lily_*`（14/14 面部槽全 `Unlit`，`eye_hi2` 修正为 `Unlit Translucent`）、4 个水晶龙材质（`M_Rifle_*`）及 `M_Barrel_HazardRed`。
+  - 确认 `IKRig` 默认已启用；搭建 `IKRig_Manny`、`IKRig_Lily`（`上半身→上半身1`、`足D_L→足先EX_L`）、`IKRig_Mixamo`、`RTG_MannyToLily`、`RTG_MixamoToManny`（均调 `add_default_ops()`）及 `ABP_Lily` 空壳。
+  - `Lvl_MVPArena` 保留 30 个隐藏 `BlockAll` 灰盒碰撞体，铺设 100 块地面、四周围墙、断桥+双斜坡、地标/掩体、`30/30` 装饰与 5 个 `DecalActor` 及黄昏暖光/体积雾/PPV。
+- 验证：NullRHI 自动化回归（`Saved/Logs/V02ArenaRegression.log`）退出码 `0`，`ZeroStrafe.Arena.Playthrough` & `ZeroStrafe.Combat.Rules` 均 `Success`（`Victory score=5300`），0 Error / 0 Warning。
+- 待编辑器可视化收尾：`WeaponSocket`（`手首_R`）、`BP_ThirdPersonCharacter` 指定网格、`ABP_Lily` 图表连线、着色器编译后目视核验及按需从独立 GASP 工程 Migrate 少量动画。
+
+## 2026-12-26 — MVP“点击就玩”全自动化收尾（原生 Lily 动画实例、KawaiiPhysics 与自动 WeaponSocket）
+
+- 修复 `ZeroStrafe.uproject` 编码为 UTF-8 无 BOM（解决 UBT 解析 UTF-16 LE BOM `0xFF` 失败）。
+- 更新 `Source/ZeroStrafe/ZeroStrafe.Build.cs` 引入 `AnimGraphRuntime` 与 `KawaiiPhysics` 模块；在 `Source/ZeroStrafe/ZeroStrafeCharacter.h` 补充 `IsAiming()`、`IsRolling()`、`IsSprinting()` 只读查询接口。
+- 新增 `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.h/.cpp`：
+  - 原生 `FZeroStrafeLilyAnimInstanceProxy` 自动加载 23 组重定向 `Lily_*` 动画，驱动待机/8 向跑动/4 向瞄准行走/跳跃下落/翻滚冲刺/死亡状态切换，并以 `上半身` 骨骼掩码叠加开火、换弹、受击动作。
+  - 内置双 `FAnimNode_KawaiiPhysics` 节点，按骨架层级自动识别 14 条头发链（`Bone_Hair*`）与 20 条裙摆链（`スカート_*`），并绑定 `AZeroStrafeCharacter::OnResetDynamicsRequested` 在出生与翻滚时重置物理。
+  - 新增 `#if WITH_EDITOR` 静态方法 `EnsureWeaponSocketFromAnim`，按 `Lily_MF_Rifle_Idle_ADS` 第 0 帧双腕方向向量自动计算并写入 `WeaponSocket` 至 `SK_Lily_Skeleton`（`手首_R`，`Loc=(-0.06,-4.84,-1.25)`、`Rot=(P=-44.77,Y=-57.93,R=77.01)`）。
+- 更新并实跑 `Scripts/ue/finalize_mvp_setup.py`（`Saved/Logs/MVPFinalizeSocketAndAnim.log`，退出码 `0`）：写入并保存 `WeaponSocket`，将 `BP_ThirdPersonCharacter` 的 `AnimClass` 切换为 `/Script/ZeroStrafe.ZeroStrafeLilyAnimInstance` 并编译保存。
+- 验证：UBT 编译 `ZeroStrafeEditor Win64 Development` 成功；`python Scripts/tests/validate_data_tables.py` 54/54 `PASS`；UE NullRHI 自动化测试（`Saved/Logs/MVPClickToPlayTest.log`）确认 `hair_chains=14 skirt_chains=20`，`ZeroStrafe.Arena.Playthrough`（`Victory score=5300 t=35.894`，命中真实 `WeaponSocket` 分支）与 `ZeroStrafe.Combat.Rules` 均 `Success`，0 Error / 0 Warning。

@@ -1,0 +1,32 @@
+using UnrealBuildTool;
+
+public class ZeroStrafe : ModuleRules
+{
+	public ZeroStrafe(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		PublicDependencyModuleNames.AddRange(new string[] {
+			"Core",
+			"CoreUObject",
+			"Engine",
+			"InputCore",
+			"EnhancedInput",
+			"AIModule",
+			"StateTreeModule",
+			"GameplayStateTreeModule",
+			"Niagara",
+			"UMG",
+			"Slate",
+			"SlateCore",
+			"AnimGraphRuntime",
+			"KawaiiPhysics"
+		});
+
+		PrivateDependencyModuleNames.AddRange(new string[] { });
+
+		PublicIncludePaths.AddRange(new string[] {
+			"ZeroStrafe"
+		});
+	}
+}

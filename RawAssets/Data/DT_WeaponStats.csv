@@ -1,0 +1,7 @@
+Name,DisplayName,WeaponOwnerType,MagazineSize,MaxReserveAmmo,FireRateRPM,ReloadDurationSec,DefaultFOV,AimFOV,SpringArmLengthDefault,SpringArmLengthAim,BaseSpreadAngle,AimSpreadAngle,DamagePerShot,HeadshotMultiplier,RecoilPitchPerShot,RecoilYawRange,RecoilRecoveryRate,MaxRangeCm,MuzzleVFXTag
+HeroRifle_DaniaAKM,"达妮娅脉冲步枪",Player,32,256,630,1.85,90.0,62.0,320.0,155.0,2.4,0.45,26.0,1.8,0.55,0.28,7.5,8500.0,"VFX.Muzzle.HeroPulse"
+Enemy_iM_Rifle,"跑打特化 AK-47",Enemy,30,999,510,2.40,90.0,90.0,0.0,0.0,7.5,7.5,8.0,1.5,0.0,0.0,1.0,4500.0,"VFX.Muzzle.EnemyAK"
+Enemy_NiKo_Deagle,"尼公子沙鹰",Enemy,7,999,144,2.10,90.0,90.0,0.0,0.0,0.8,0.8,28.0,2.0,0.0,0.0,1.0,5500.0,"VFX.Muzzle.EnemyDeagle"
+Enemy_ZywOo_AWP,"载物大狙 AWP",Enemy,5,999,33,3.20,90.0,90.0,0.0,0.0,0.1,0.1,65.0,2.0,0.0,0.0,1.0,9500.0,"VFX.Muzzle.EnemyAWP"
+Enemy_Phoebe_Orb,"菲比圣光弹幕",Enemy,99,999,90,1.50,90.0,90.0,0.0,0.0,4.0,4.0,18.0,1.25,0.0,0.0,1.0,6000.0,"VFX.Muzzle.BossPhoebe"
+Enemy_Phrolova_Orb,"弗糯糯残响弹幕",Enemy,99,999,120,1.50,90.0,90.0,0.0,0.0,5.0,5.0,16.0,1.25,0.0,0.0,1.0,6000.0,"VFX.Muzzle.BossPhrolova"

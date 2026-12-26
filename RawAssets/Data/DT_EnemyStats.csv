@@ -1,0 +1,6 @@
+Name,DisplayName,RoleType,MaxHealth,MoveSpeed,PreferredRange,BurstCount,ScoreValue,JerseyPreset,WeaponRowName,SpecialMechanicParam1,SpecialMechanicParam2,SpecialMechanicParam3,Notes
+iM,"NAVI · iM",Grunt,120,540,1400,6,100,NAVI_BlackYellow,Enemy_iM_Rifle,1.0,1.8,0.0,"永不急停跑打小怪：Param1=1.0强制移动开火不降速，Param2=1.8s横移变向间隔"
+NiKo,"NiKo",Elite,360,420,1800,3,300,G2_RedBlack,Enemy_NiKo_Deagle,120.0,30.0,2.0,"沙鹰精英：Param1=120度背后判定阈值(Dot<-0.5)，Param2=30度马枪偏移角，Param3=2.0s硬直"
+ZywOo,"ZywOo",Elite,320,400,3200,1,350,Vitality_YellowBlack,Enemy_ZywOo_AWP,1.2,0.2,1.5,"大狙精英：Param1=1.2s红线预警，Param2=0.2s白闪锁定，存活==1时移速×Param3=1.5且冷却减半"
+PhoebeChibi,"菲比啾比",Boss,2200,360,1200,8,1000,Chibi_Phoebe,Enemy_Phoebe_Orb,650.0,6.0,45.0,"Q版Boss：Param1=650cm砸地冲击波半径，Param2=6.0s大招冷却，Param3=45点砸地基础伤害"
+PhrolovaChibi,"弗糯糯",Boss,2000,480,900,5,1000,Chibi_Phrolova,Enemy_Phrolova_Orb,1100.0,5.0,40.0,"Q版Boss：Param1=1100cm/s冲撞速度，Param2=5.0s冲撞冷却，Param3=40点冲撞/爆炸基础伤害"

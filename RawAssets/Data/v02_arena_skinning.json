@@ -1,0 +1,1319 @@
+{
+  "replacements": {
+    "map_name": "Lvl_MVPArena",
+    "asset_root": "/Game/Scene_UnfinishedBuilding/Assets/",
+    "graybox_replacements": [
+      {
+        "graybox_name": "Floor",
+        "mesh_asset": "SM_Ind_Unf_FloorPlane_01",
+        "secondary_mix_mesh": "SM_Ind_Unf_FloorPlane_02",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "将100m×100m地面拆为10×10网格(每块1000cm×1000cm)交替拼接FloorPlane_01与02，并随机90度旋转消除接缝重复感",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__FloorPlane_01/SM_Ind_Unf_FloorPlane_01"
+      },
+      {
+        "graybox_name": "Wall_X1",
+        "mesh_asset": "SM_Ind_Unf_Wall_01",
+        "secondary_mix_mesh": "SM_Ind_Unf_Wall_02",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.25,
+          1.0,
+          1.4
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "沿X=+5000围合，中间留SG_NorthGate破口并用SM_Ind_Unf_Pillar_01立柱框出军用路障门框",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__Wall_01/SM_Ind_Unf_Wall_01"
+      },
+      {
+        "graybox_name": "Wall_X-1",
+        "mesh_asset": "SM_Ind_Unf_Wall_03",
+        "secondary_mix_mesh": "SM_Ind_Unf_Wall_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.25,
+          1.0,
+          1.35
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "沿X=-5000围合，位于玩家出生点背后，用破损Wall_03透出远景废墟天际线",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__Wall_03/SM_Ind_Unf_Wall_03"
+      },
+      {
+        "graybox_name": "Wall_Y1",
+        "mesh_asset": "SM_Ind_Unf_Wall_02",
+        "secondary_mix_mesh": "SM_Ind_Unf_Wall_03",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.25,
+          1.0,
+          1.4
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "沿Y=+5000围合，与东侧加油站背墙衔接",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__Wall_02/SM_Ind_Unf_Wall_02"
+      },
+      {
+        "graybox_name": "Wall_Y-1",
+        "mesh_asset": "SM_Ind_Unf_Wall_01",
+        "secondary_mix_mesh": "SM_Ind_Unf_Wall_03",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.25,
+          1.0,
+          1.5
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "沿Y=-5000围合，作为高架断桥外侧挡墙，防止弗糯糯弹球冲撞飞出地图",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__Wall_01/SM_Ind_Unf_Wall_01"
+      },
+      {
+        "graybox_name": "LM_BrokenOverpass",
+        "mesh_asset": "SM_Ind_Unf_FloorPlane_02",
+        "secondary_mix_mesh": "SM_Ind_Con_Beams_Ceiling_Concrete_Worn_01 + SM_Ind_Unf_Pillar_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": true,
+        "scale": [
+          3.6,
+          1.2,
+          1.0
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "桥面Z=420用FloorPlane_02与混凝土梁拼出3600×1200断桥，下方阵列4根SM_Ind_Unf_Pillar_01(缩放[1.4,1.4,1.1])支撑并供NiKo战绕柱",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__FloorPlane_02/SM_Ind_Unf_FloorPlane_02"
+      },
+      {
+        "graybox_name": "Ramp_N",
+        "mesh_asset": "SM_Ind_Con_Stairs_Concrete_Worn_01",
+        "secondary_mix_mesh": "SM_Ind_Con_Beams_Ceiling_Concrete_Worn_02",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.8,
+          1.5,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "notes": "视觉用破损水泥梯+倾斜混凝土板，物理保留一层隐藏的25度平滑斜坡阻挡体(BlockAll)确保莉莉与AI冲刺上桥零卡脚",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Con_Stairs_Concrete_Worn_01/SM_Ind_Con_Stairs_Concrete_Worn_01"
+      },
+      {
+        "graybox_name": "Ramp_W",
+        "mesh_asset": "SM_Ind_Con_Stairs_Concrete_Worn_01",
+        "secondary_mix_mesh": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.8,
+          1.5,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "notes": "同Ramp_N使用平滑隐藏斜坡碰撞，底部两侧摆碎石堆伪装坍塌坡道",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Con_Stairs_Concrete_Worn_01/SM_Ind_Con_Stairs_Concrete_Worn_01"
+      },
+      {
+        "graybox_name": "LM_GasStation",
+        "mesh_asset": "SM_Ind_Con_Beams_Ceiling_Concrete_Worn_01",
+        "secondary_mix_mesh": "SM_Ind_Unf_Pillar_01 + SM_Ind_Unf_Wall_02",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          2.4,
+          1.6,
+          1.0
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          520.0
+        ],
+        "notes": "4根Pillar_01撑起顶部混凝土横梁雨棚(Z=520)，东侧加Wall_02作半开放便利店壳体，中心摆两块CinderBlock伪装废弃加油机岛",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Con_Beams_Ceiling_Concrete_Worn_01/SM_Ind_Con_Beams_Ceiling_Concrete_Worn_01"
+      },
+      {
+        "graybox_name": "LM_CentralPlaza",
+        "mesh_asset": "SM_Ind_Rub_Pile_Concrete_M_05",
+        "secondary_mix_mesh": "SM_Ind_Con_Beams_Ceiling_Concrete_Worn_02 + SM_Ind_Unf_Wall_03",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": true,
+        "scale": [
+          1.8,
+          1.6,
+          1.35
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "用倾斜断裂混凝土横梁插在大型碎石堆上形成高280cm的中央废墟纪念碑掩体，完美遮挡高台ZywOo红线",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_05/SM_Ind_Rub_Pile_Concrete_M_05"
+      },
+      {
+        "graybox_name": "LM_BossPlaza",
+        "mesh_asset": "SM_Ind_Unf_FloorPlane_02",
+        "secondary_mix_mesh": "SM_Ind_Unf_Pillar_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          2.0,
+          3.2,
+          1.0
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          4.0
+        ],
+        "notes": "略微垫高4cm的破损水泥广场，四角立4根半截断柱(Pillar_01)形成Boss决战仪式感且不阻挡弗糯糯弹跳",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__FloorPlane_02/SM_Ind_Unf_FloorPlane_02"
+      },
+      {
+        "graybox_name": "C_South_M",
+        "mesh_asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "secondary_mix_mesh": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          2.6,
+          1.2,
+          1.35
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "3块空心混凝土砖墙拼成135cm半高掩体，确保越肩开镜准星恰好越过掩体上沿",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "graybox_name": "C_South_E",
+        "mesh_asset": "SM_Ind_Unf_Wall_03",
+        "secondary_mix_mesh": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.1,
+          0.9,
+          0.6
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -25.0
+        ],
+        "notes": "截短嵌入地面的破损矮墙(净高175cm)，阻断东侧加油站iM侧袭弹幕",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__Wall_03/SM_Ind_Unf_Wall_03"
+      },
+      {
+        "graybox_name": "C_Mid_W",
+        "mesh_asset": "SM_Ind_Unf_Wall_01",
+        "secondary_mix_mesh": "SM_Ind_Con_Beams_Ceiling_Concrete_Worn_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.4,
+          1.0,
+          0.85
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "净高260cm高掩体墙段，专门用于卡死ZywOo高台狙击视线",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__Wall_01/SM_Ind_Unf_Wall_01"
+      },
+      {
+        "graybox_name": "C_Mid_E",
+        "mesh_asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "secondary_mix_mesh": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          2.2,
+          1.3,
+          1.3
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "130cm低掩体，衔接中央环岛与加油站",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "graybox_name": "C_North_L",
+        "mesh_asset": "SM_Ind_Unf_Wall_02",
+        "secondary_mix_mesh": "SM_Ind_Unf_Pillar_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.0,
+          1.0,
+          0.8
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "净高240cm北偏西高掩体，供玩家对Boss换弹喘息",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Custom/Ind_Unf__Wall_02/SM_Ind_Unf_Wall_02"
+      },
+      {
+        "graybox_name": "C_North_R",
+        "mesh_asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "secondary_mix_mesh": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "collision_profile": "BlockAll",
+        "use_complex_as_simple": false,
+        "scale": [
+          2.3,
+          1.4,
+          1.55
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "notes": "净高155cm废墟碎砖堆掩体，面向Boss广场提供右翼射击位",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "graybox_name": "B1",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "南偏西油桶(-2600,-1900,0)，覆盖红色高饱和警示材质+微弱橙红高光便于识别",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      },
+      {
+        "graybox_name": "B2",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "中央环岛西侧油桶(0,-1100,0)，红色警示桶身",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      },
+      {
+        "graybox_name": "B3",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "中央环岛东侧油桶(100,1250,0)，正式关卡严格保持8桶(B1-B8)",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      },
+      {
+        "graybox_name": "B4",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "加油站加油机旁油桶(-350,3100,0)，专炸东翼iM刷怪群",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      },
+      {
+        "graybox_name": "B5",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "北偏西通道油桶(1750,-1000,0)",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      },
+      {
+        "graybox_name": "B6",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "北偏东通道油桶(1750,1000,0)",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      },
+      {
+        "graybox_name": "B7",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "北门西侧油桶(3850,-900,0)",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      },
+      {
+        "graybox_name": "B8",
+        "mesh_asset": "SM_Ind_Fac_Container_Drum_Metal_Worn_02",
+        "secondary_mix_mesh": null,
+        "collision_profile": "BlockAllDynamic",
+        "use_complex_as_simple": false,
+        "scale": [
+          1.15,
+          1.15,
+          1.15
+        ],
+        "location_offset": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "notes": "北门东侧油桶(3850,900,0)",
+        "mesh_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Fac_Container_Drum_Metal_Worn_02/SM_Ind_Fac_Container_Drum_Metal_Worn_02"
+      }
+    ]
+  },
+  "decorative_props": {
+    "decorative_props_count": 30,
+    "props": [
+      {
+        "id": "DEC_01",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "location": [
+          -4500,
+          -3200,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          25
+        ],
+        "scale": [
+          1.3,
+          1.3,
+          1.1
+        ],
+        "collision": "NoCollision",
+        "zone": "南外墙西段",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_01/SM_Ind_Rub_Pile_Concrete_M_01"
+      },
+      {
+        "id": "DEC_02",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          -4400,
+          -1800,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          112
+        ],
+        "scale": [
+          1.1,
+          1.1,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "南外墙西中段",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_03",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "location": [
+          -4500,
+          1800,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -40
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          0.9
+        ],
+        "collision": "NoCollision",
+        "zone": "南外墙东中段",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "id": "DEC_04",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_05",
+        "location": [
+          -4400,
+          3200,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          155
+        ],
+        "scale": [
+          1.4,
+          1.2,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "东南角废墟",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_05/SM_Ind_Rub_Pile_Concrete_M_05"
+      },
+      {
+        "id": "DEC_05",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          -2650,
+          -550,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          18
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "C_South_M西侧旁",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_06",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "location": [
+          -2300,
+          2200,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          70
+        ],
+        "scale": [
+          0.85,
+          0.85,
+          0.8
+        ],
+        "collision": "NoCollision",
+        "zone": "C_South_E东侧旁",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "id": "DEC_07",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "location": [
+          -3200,
+          2900,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -15
+        ],
+        "scale": [
+          1.1,
+          1.1,
+          0.85
+        ],
+        "collision": "NoCollision",
+        "zone": "东南空地过渡带",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_01/SM_Ind_Rub_Pile_Concrete_M_01"
+      },
+      {
+        "id": "DEC_08",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          -3400,
+          -2800,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          42
+        ],
+        "scale": [
+          1.15,
+          1.15,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "西南空地过渡带",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_09",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_05",
+        "location": [
+          -4000,
+          -4400,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          88
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.2
+        ],
+        "collision": "NoCollision",
+        "zone": "西南角外墙",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_05/SM_Ind_Rub_Pile_Concrete_M_05"
+      },
+      {
+        "id": "DEC_10",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "location": [
+          -800,
+          -4550,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          10
+        ],
+        "scale": [
+          1.3,
+          1.2,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "西外墙高架桥外侧南",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_01/SM_Ind_Rub_Pile_Concrete_M_01"
+      },
+      {
+        "id": "DEC_11",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "location": [
+          800,
+          -4550,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          130
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "西外墙高架桥外侧北",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "id": "DEC_12",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          3400,
+          -4400,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -25
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "西北角外墙",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_13",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          -3200,
+          4450,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          95
+        ],
+        "scale": [
+          1.1,
+          1.1,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "东外墙南段",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_14",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "location": [
+          1100,
+          4450,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -60
+        ],
+        "scale": [
+          1.35,
+          1.25,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "加油站北侧墙根",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_01/SM_Ind_Rub_Pile_Concrete_M_01"
+      },
+      {
+        "id": "DEC_15",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          2400,
+          4500,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          5
+        ],
+        "scale": [
+          1.1,
+          1.1,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "东外墙北段",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_16",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_05",
+        "location": [
+          3800,
+          4400,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          170
+        ],
+        "scale": [
+          1.5,
+          1.4,
+          1.2
+        ],
+        "collision": "NoCollision",
+        "zone": "东北角外墙",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_05/SM_Ind_Rub_Pile_Concrete_M_05"
+      },
+      {
+        "id": "DEC_17",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "location": [
+          650,
+          2450,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          33
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.8
+        ],
+        "collision": "NoCollision",
+        "zone": "加油站西北角入口旁",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "id": "DEC_18",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "location": [
+          -1550,
+          -1900,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          55
+        ],
+        "scale": [
+          0.95,
+          0.95,
+          0.75
+        ],
+        "collision": "NoCollision",
+        "zone": "C_Mid_W西南侧旁",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_01/SM_Ind_Rub_Pile_Concrete_M_01"
+      },
+      {
+        "id": "DEC_19",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          -1350,
+          2050,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -78
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "C_Mid_E东南侧旁",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_20",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "location": [
+          -680,
+          580,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          15
+        ],
+        "scale": [
+          0.8,
+          0.8,
+          0.75
+        ],
+        "collision": "NoCollision",
+        "zone": "中央环岛东南缘",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "id": "DEC_21",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_01",
+        "location": [
+          680,
+          -480,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -110
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.7
+        ],
+        "collision": "NoCollision",
+        "zone": "中央环岛西北缘",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_01/SM_Ind_Rub_Pile_Concrete_M_01"
+      },
+      {
+        "id": "DEC_22",
+        "type": "Mesh",
+        "asset": "SM_Ind_War_Storage_Pallet_Wood_Worn_01",
+        "location": [
+          1250,
+          -1750,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          48
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "collision": "NoCollision",
+        "zone": "C_North_L西侧旁",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_War_Storage_Pallet_Wood_Worn_01/SM_Ind_War_Storage_Pallet_Wood_Worn_01"
+      },
+      {
+        "id": "DEC_23",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02",
+        "location": [
+          1250,
+          1750,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -30
+        ],
+        "scale": [
+          0.9,
+          0.9,
+          0.8
+        ],
+        "collision": "NoCollision",
+        "zone": "C_North_R东侧旁",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Block_Cinder_Concrete_Chipped_02/SM_Ind_Rub_Block_Cinder_Concrete_Chipped_02"
+      },
+      {
+        "id": "DEC_24",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_05",
+        "location": [
+          4550,
+          -2600,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          12
+        ],
+        "scale": [
+          1.4,
+          1.3,
+          1.1
+        ],
+        "collision": "NoCollision",
+        "zone": "北外墙西段",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_05/SM_Ind_Rub_Pile_Concrete_M_05"
+      },
+      {
+        "id": "DEC_25",
+        "type": "Mesh",
+        "asset": "SM_Ind_Rub_Pile_Concrete_M_05",
+        "location": [
+          4550,
+          2600,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1.4,
+          1.3,
+          1.1
+        ],
+        "collision": "NoCollision",
+        "zone": "北外墙东段",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/Ind_Rub_Pile_Concrete_M_05/SM_Ind_Rub_Pile_Concrete_M_05"
+      },
+      {
+        "id": "DEC_26",
+        "type": "Decal",
+        "asset": "MI_Decal_Leak_Grime_01",
+        "location": [
+          4780,
+          -1800,
+          190
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ],
+        "scale": [
+          45,
+          220,
+          180
+        ],
+        "collision": "NoCollision",
+        "zone": "北外墙内立面裂缝",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/Decals/Decal_Leak_Grime_01/MI_Decal_Leak_Grime_01"
+      },
+      {
+        "id": "DEC_27",
+        "type": "Decal",
+        "asset": "MI_Decal_Leak_Grime_02",
+        "location": [
+          4780,
+          1800,
+          210
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ],
+        "scale": [
+          45,
+          280,
+          160
+        ],
+        "collision": "NoCollision",
+        "zone": "北外墙彩蛋涂鸦(NO COUNTER-STRAFE)",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/Decals/Decal_Leak_Grime_02/MI_Decal_Leak_Grime_02"
+      },
+      {
+        "id": "DEC_28",
+        "type": "Decal",
+        "asset": "MI_Decal_Leak_Grease_01_A",
+        "location": [
+          250,
+          3400,
+          2
+        ],
+        "rotation": [
+          -90,
+          0,
+          35
+        ],
+        "scale": [
+          30,
+          260,
+          260
+        ],
+        "collision": "NoCollision",
+        "zone": "加油站地面油渍",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/Decals/Decal_Leak_Grease_01/MI_Decal_Leak_Grease_01_A"
+      },
+      {
+        "id": "DEC_29",
+        "type": "Decal",
+        "asset": "MI_Decal_Leak_Dirt_02_A",
+        "location": [
+          3200,
+          -2500,
+          2
+        ],
+        "rotation": [
+          -90,
+          0,
+          80
+        ],
+        "scale": [
+          30,
+          320,
+          320
+        ],
+        "collision": "NoCollision",
+        "zone": "Boss广场西缘焦痕",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/Decals/Decal_Leak_Dirt_02/MI_Decal_Leak_Dirt_02_A"
+      },
+      {
+        "id": "DEC_30",
+        "type": "Decal",
+        "asset": "MI_Decal_Leak_Grime_03",
+        "location": [
+          -1150,
+          -1550,
+          145
+        ],
+        "rotation": [
+          0,
+          20,
+          0
+        ],
+        "scale": [
+          40,
+          180,
+          120
+        ],
+        "collision": "NoCollision",
+        "zone": "C_Mid_W高掩体弹痕",
+        "asset_package_path": "/Game/Scene_UnfinishedBuilding/Assets/Megascans/Decals/Decal_Leak_Grime_03/MI_Decal_Leak_Grime_03"
+      }
+    ]
+  },
+  "lighting": {
+    "lighting_preset": "Wasteland_GoldenDusk_UE59",
+    "DirectionalLight": {
+      "Mobility": "Movable",
+      "Rotation_Pitch_Yaw_Roll": [
+        -30.0,
+        -38.0,
+        0.0
+      ],
+      "Intensity_Lux": 8.5,
+      "LightColor_Linear": [
+        1.0,
+        0.78,
+        0.54,
+        1.0
+      ],
+      "UseTemperature": true,
+      "Temperature_Kelvin": 4200.0,
+      "AtmosphereSunLight": true,
+      "AtmosphereSunLightIndex": 0,
+      "LightSourceAngle": 1.8,
+      "VolumetricScatteringIntensity": 1.6,
+      "CastShadows": true,
+      "CastVolumetricShadow": true,
+      "DynamicShadowDistanceMovableLight": 16000.0,
+      "IndirectLightingIntensity": 1.6
+    },
+    "SkyLight": {
+      "Mobility": "Movable",
+      "RealTimeCapture": true,
+      "IntensityScale": 2.0,
+      "LightColor_Linear": [
+        0.82,
+        0.88,
+        1.0,
+        1.0
+      ],
+      "LowerHemisphereIsSolidColor": true,
+      "LowerHemisphereColor_Linear": [
+        0.14,
+        0.12,
+        0.11,
+        1.0
+      ],
+      "IndirectLightingIntensity": 1.5
+    },
+    "SkyAtmosphere": {
+      "GroundAlbedo_Linear": [
+        0.24,
+        0.2,
+        0.17,
+        1.0
+      ],
+      "AtmosphereHeight_km": 60.0,
+      "MultiScatteringFactor": 1.25,
+      "RayleighScatteringScale": 0.036,
+      "MieScatteringScale": 0.006,
+      "MieAbsorptionScale": 0.0012,
+      "MieAnisotropy": 0.8,
+      "AerialPerspectiveViewDistanceScale": 1.2
+    },
+    "ExponentialHeightFog": {
+      "Location_Z": 120.0,
+      "FogDensity": 0.008,
+      "FogHeightFalloff": 0.28,
+      "FogInscatteringColor_Linear": [
+        0.68,
+        0.48,
+        0.34,
+        1.0
+      ],
+      "DirectionalInscatteringExponent": 4.5,
+      "DirectionalInscatteringStartDistance": 1800.0,
+      "DirectionalInscatteringColor_Linear": [
+        1.0,
+        0.68,
+        0.38,
+        1.0
+      ],
+      "FogMaxOpacity": 0.45,
+      "StartDistance": 800.0,
+      "VolumetricFog_Enabled": true,
+      "VolumetricFog_ScatteringDistribution": 0.45,
+      "VolumetricFog_Albedo_Linear": [
+        0.85,
+        0.74,
+        0.64,
+        1.0
+      ],
+      "VolumetricFog_ExtinctionScale": 0.75,
+      "VolumetricFog_ViewDistance": 7500.0
+    },
+    "PostProcessVolume": {
+      "Unbound": true,
+      "Priority": 10.0,
+      "GlobalIlluminationMethod": "Lumen",
+      "LumenSceneLightingQuality": 1.0,
+      "LumenFinalGatherQuality": 1.0,
+      "ReflectionMethod": "Lumen",
+      "BloomMethod": "Standard",
+      "BloomIntensity": 0.42,
+      "BloomThreshold": 1.25,
+      "AutoExposureMethod": "AEM_Histogram",
+      "AutoExposureMinBrightness": -1.5,
+      "AutoExposureMaxBrightness": 2.0,
+      "AutoExposureBias": 0.45,
+      "VignetteIntensity": 0.16,
+      "ColorGrading_WhiteTemp": 6600.0,
+      "ColorGrading_WhiteTint": 0.02,
+      "ColorGrading_Saturation": [
+        1.05,
+        1.03,
+        1.06,
+        1.0
+      ],
+      "ColorGrading_Contrast": [
+        1.04,
+        1.04,
+        1.04,
+        1.0
+      ],
+      "ColorGrading_ShadowsTint": [
+        0.97,
+        0.99,
+        1.04,
+        1.0
+      ],
+      "ColorGrading_HighlightsTint": [
+        1.04,
+        0.99,
+        0.93,
+        1.0
+      ],
+      "FilmSlope": 0.88,
+      "FilmToe": 0.32,
+      "FilmShoulder": 0.26,
+      "MotionBlurAmount": 0.12,
+      "AntiAliasingMethod": "TSR",
+      "ScreenPercentage": 80.0
+    }
+  }
+}
