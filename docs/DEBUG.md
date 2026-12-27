@@ -14,6 +14,7 @@
 |---|---|---|---|---|---|
 | DBG-001 | 2026-12-27 | `Lvl_MVPArena` / `SK_Lily` / `SM_HeroRifle` / `ZeroStrafeLilyAnimInstance` | PIE 严重穿模：静止时角色缩为 1.4 cm 隐身、移动时步枪放大 100 倍吞没相机、下半身浮空 4.5 m、受击/开火时上半身坍缩、角色材质全部退回棋盘格 | P0（阻断） | 已验证关闭 |
 | DBG-002 | 2026-12-27 | `Lvl_MVPArena` / 光照与后处理 | PIE 阴影面积过大且暗部死黑：10 m 围墙配 14° 低太阳角遮蔽 ≥46% 地面（含出生点），曝光下限锁死 +0.65 EV100 导致阴影区欠曝压黑 | P0（阻断） | 已验证关闭 |
+| DBG-003 | 2026-12-27 | `ZeroStrafeLilyAnimInstance` / GASP 运行时重定向 | GPU 实机 PIE 中主角 Lily 整具身体前倾约 90° 水平趴在地面：`EvaluateGaspRetargetedPose()` 将根骨 `[0] 全ての親` 的 `(90.56°, 0, 0)` RefPose 旋转覆写为 `FQuat::Identity` | P0（阻断） | 待 Codex 修复 |
 
 ---
 
@@ -211,3 +212,39 @@
 - UE 自动化测试（`Automation RunTests ZeroStrafe.Arena.Playthrough+ZeroStrafe.Combat`）：`ZeroStrafe.Arena.Playthrough` 与 `ZeroStrafe.Combat.Rules` 均为 `Result={Success}`（`EXIT=0`）。
 - PIE 运行时回归探查（`Idle` / `Jog_Fwd` / `Jog_Fwd + HitReact` / `DEFEAT`）：`OVERALL REGRESSION RESULT: PASS (failures=0)`（39/39 项通过，日志无 `missing usage flag` 与 `KawaiiPhysics` 性能告警）。
 - **真机复核结果**：用户已于 2026-12-27 在编辑器 GPU PIE 中确认穿模与阴影问题均已解决，两条故障正式关闭并归档至 [docs/LOG.md](LOG.md)。
+
+---
+
+## DBG-003：GASP 运行时重定向导致主角 Lily 水平趴地
+
+- **发现日期**：2026-12-27
+- **状态**：待 Codex 修复（已派单 `C-ANIM-01`）
+- **涉及文件与资产**：
+  - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp`（第 971–1039 行）
+  - `Source/ZeroStrafe/ZeroStrafeGaspDriverAnimInstance.cpp`（第 610–622 行）
+  - `Source/ZeroStrafe/ZeroStrafeArenaTests.cpp`（`ZeroStrafe.Polish.AnimAndTracer` 缺直立高度断言）
+  - `RawAssets/Characters/Lily/Export/SK_Lily.fbx`、`/Game/ZeroStrafe/GASP/RTG_UEFNToLily`
+
+### 1. 现象（对照用户 GPU 实机截图）
+
+在 `Lvl_CyberHub_S01` 实机运行（`51.7s`、`GOD MODE ON`）中，主角 Lily 整具身体绕水平轴向前放倒约 90°，脸朝下平趴/贴地悬浮在地面上（头朝前、腿朝后、步枪横向位于头顶前方、裙摆与头发向两侧平展）。
+
+### 2. 根因定位（已实测证实）
+
+1. **主因（P0）**：Blender 5.3 headless 实测回读 `RawAssets/Characters/Lily/Export/SK_Lily.fbx` 骨架：
+   - `[0] 全ての親`：`parent=None, local_rot_deg=(90.56, -0.0, 0.0), head=(0.0, 1.401, 0.0)`
+   - `[2] センター` 等全部子骨均建立在 `全ての親` 的 90.56° X 轴局部坐标系之上。
+   - 而在 `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp:1011-1015` 的 `EvaluateGaspRetargetedPose()` 中，代码强行执行了：
+     ```cpp
+     FTransform& RootTM = OutPose.Pose[FCompactPoseBoneIndex(0)];
+     RootTM.SetTranslation(FVector::ZeroVector);
+     RootTM.SetRotation(FQuat::Identity);
+     ```
+     将根骨 `[0] 全ての親` 的 `90.56°` RefPose 旋转清零为 `Identity`，直接把整具骨架向前放倒约 90° 平趴在地面。
+2. **自动化测试漏检原因**：`ZeroStrafe.Polish.AnimAndTracer` 仅校验了相对右手的左手握把距离（`GripDist`）、被 `ApplyProceduralAimAndStance` 强拉对准的 `AimDot` 及沿 `Y` 轴的步幅跨度（`StrideSpan`），未断言 `頭.Z`、`腰.Z`、`足首D_L/R.Z` 的直立高度与上下顺序。
+
+### 3. 修复方向（已交 Codex 执行 `C-ANIM-01`）
+
+1. 在 `EvaluateGaspRetargetedPose()`（及 `ZeroStrafeGaspDriverAnimInstance.cpp:614-618`）中将根骨归位改为还原 `OutPose.Pose.GetBoneContainer().GetRefPoseTransform(FCompactPoseBoneIndex(0))`，保留根骨自身 RefPose 旋转与平移，禁止强写 `Identity`。
+2. 实测读回 GASP Idle / Run / Sprint / Stop / CombatAim 五态下 `頭`、`上半身1`、`腰`、`下半身`、`足首D_L/R`、`手首_L/R` 组件空间坐标与前向朝向，排查 `RTG_UEFNToLily` 与 `ApplyFootIK` 是否存在次生偏转，确认完全直立、脸朝前、膝盖前弯不反折。
+3. 在 `ZeroStrafe.Polish.AnimAndTracer` 补全直立高度断言（`頭.Z ∈ [130, 155]`、`腰.Z ∈ [80, 110]`、`頭.Z - 足首D_L.Z >= 110`）与全骨缩放 `1.0` 断言，并离屏输出角色站立/跑动/开火截图目视验收。

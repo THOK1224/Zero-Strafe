@@ -158,3 +158,25 @@
   - **Step 4 轻大世界探索玩法**：新增 `Source/ZeroStrafe/ZeroStrafeHubManager.{h,cpp}` 与 `ZeroStrafeHubTests.cpp`，扩展 `ZeroStrafeWaveManager.{h,cpp}`、`ZeroStrafeCharacter.{h,cpp}`、`ZeroStrafeHUD.cpp` 与 `ZeroStrafe.Build.cs`（`NavigationSystem`），实现 3 据点信标、2 扇单向捷径门、4 处补给终端（回血/补弹/20s +25% 伤害 + 50 条 VO 播放）及三信标/直登停机坪双路线 Boss 战。
   - **复核验证**：`build_and_check.ps1` 编译通过（8.4s）；`validate_data_tables.py` 54/54 `PASS`；核查 `Saved/Logs/CyberRegression.log` 确认全部 **6/6** UE 自动化测试 `Result={Success}`（`ZeroStrafe.Arena.Playthrough`、`ZeroStrafe.Combat.Rules`、`ZeroStrafe.Hub.Beacons`、`ZeroStrafe.Hub.KitWalk`、`ZeroStrafe.Hub.Summit`、`ZeroStrafe.Polish.AnimAndTracer`），`LogZeroStrafe: Error` 为 0。
 - **远端同步与分工恢复**：经合规审计确认无第三方版权资产泄漏后，将 `A-POLISH-01`、`S6` 及 V0.3 赛博城寨 Step 1–4 全量同步推送至 `origin/main`；同步恢复 **dsh 为可用待命状态**，准备由新会话接手开展细节优化规划。
+
+## 2026-12-27 — V0.4 规划升版与 Round 1 部分成果验收归档（`C-ENV-02`、`D-TEST-01`、`D-ASSET-01`）
+
+- **V0.4 路线确立**：经用户确认，升版 `docs/SPEC.md`（第 5.3 节），确立四轮滚动路线（GASP 底座 3A 动作升级 + 城寨视觉精修 + `1 km × 1 km` 单一无缝城寨/荒漠主地图 + 低伤害偏近战混编公路 iM 丧尸）；定案 Kit B 沿用 8 FBX 拆分。
+- **验收归档 dsh `D-TEST-01` & `D-ASSET-01`**：
+  - 扩展 `Scripts/tests/check_cyber_kit.py` 支持 `--kit a|b|all`，全量覆盖 Kit A（112 项）与 Kit B（8 FBX / 108 项），Blender headless 实测 `220/220 PASS` 且负向校验通过。
+  - 新增 `Scripts/tests/check_ue_logs_and_perf.py`，结构化区分 UE 启动前引擎内置自检与项目运行期日志，在 `Saved/Logs/CyberRegression.log` 上实测通过。
+  - 新增 `Scripts/assets/fetch_cc0_pbr.py`，通过 Poly Haven 公开 API 拉取 5 套 2K CC0 PBR 贴图（`asphalt_03`、`blue_metal_plate`、`concrete_panels`、`red_sand`、`rock_face`，15 文件 / 43.0 MB）至 `RawAssets/Environments/Textures_CC0/` 并生成 `manifest_attribution.json`，支持 MD5 校验与幂等跳过；已登记至 `RawAssets/ATTRIBUTION.md`。
+- **验收归档 Codex `C-ENV-02`（赛博城寨视觉首轮精修）**：
+  - 新增 `Scripts/blender/build_cyber_dressing.py`（灯槽、街灯、横梁、风管、空调天线、防撞墩线束、停机坪标线 7 件装饰模型，输出 `RawAssets/Environments/CyberHub/Dressing/`）与 `Scripts/ue/cyber_surfaces.py`；更新 `import_cyber_kit.py`、`build_cyber_hub.py`、`cyber_hub_s01.json` 与 `preview_cyber_hub.py`。
+  - 接入 Poly Haven 3 套城寨 CC0 PBR 贴图并加入世界坐标干湿水洼粗糙度与法线、压制自发光过曝、拆分 4 套半透明扫描线全息看板（`M_Cyber_HoloScreen` + `MI_Cyber_Holo_1~4`）、将 61 盏主图光源挂靠至实体灯具、修补坡顶护栏/桥底支撑/通道远端门与高度雾效。
+  - 实测验证：`build_cyber_dressing.py` 7/7、`check_cyber_kit.py -- --kit all` 220/220、`build_and_check.ps1`、`validate_data_tables.py` 54/54、UE NullRHI 6/6 与 `check_ue_logs_and_perf.py` 全部 PASS；6 张离线预览图经独立目检验收通过（残余 2 处轻微高光/桥底光池交下一轮顺带收口）。
+- **未归档阻塞项**：Antigravity `A-ANIM-01` 在 GPU 实机中触发 `DBG-003`（`EvaluateGaspRetargetedPose()` 将根骨 `[0] 全ての親` 的 `90.56°` RefPose 旋转覆写为 `Identity`，导致主角水平趴地），已登记于 `docs/DEBUG.md` 并转派 Codex（`C-ANIM-01`）修复后再归档。
+
+## 2026-12-27 — 补齐 CC0 贴图忽略规则、下发 Round 2 并行派单并升版 V0.4 核心文档
+
+- **补齐 `.gitignore` 外部贴图隔离**：经用户授权在 `.gitignore` 追加 `RawAssets/Environments/Textures_CC0/*` 与 `!RawAssets/Environments/Textures_CC0/manifest_attribution.json`；实测 `git check-ignore -v` 与 `git status -uall --short RawAssets/Environments/Textures_CC0/` 确认全部 2K JPG 原图均被隔离、仅合规清单可追踪。
+- **扩容并下发 Round 2 并行派单（仅派 Codex 与 dsh，零文件重叠）**：更新 `docs/PLAN.md` 与 `docs/HANDOFF.md`，分配 Codex 执行 `C-ANIM-01`（P0 修复 `DBG-003` + 菲比跃起胶囊同步 + NiKo 断言 + 2 处小光斑）、`C-MODEL-01`（原创公路 iM 丧尸双变体模型 + 5 件荒漠公路道具）与 `C-WORLD-01`（默认启动图切换至 `Lvl_CyberHub_S01`、`1 km × 1 km` 城寨+荒漠单图、低伤害偏近战混编丧尸、能源核旋转与 2 块空地交互）；分配 dsh 执行 `D-DATA-01`、`D-TEST-02` 与 `D-ASSET-02`。
+- **重点升版项目核心文档**：
+  - `README.md`：按模块补全当前工程现状、Round 2 并行施工清单、终态目标、V0.1–V0.4 阶段路线与最新目录结构。
+  - `docs/SPEC.md`：按用户授权大幅细化第 5.3 节与第 6 节，明确 3A 动作栈与 `DBG-003` 根骨 RefPose 硬护栏、CC0 PBR 贴图与城寨空地交互、`1 km × 1 km` 单图荒漠架构、低伤害偏近战 iM 丧尸数值红线与原创建模/音效规格、全套自动化门禁矩阵及 Round 1–4 退出标准。
+  - `docs/RUNBOOK.md` & `RawAssets/ATTRIBUTION.md`：补充 `Lvl_CyberHub_S01` 启动、CC0 拉取、GASP 迁移、`check_cyber_kit --kit all` 与 `check_ue_logs_and_perf.py` 命令及最新 `.gitignore` 校验项，同步借物表内资产状态。

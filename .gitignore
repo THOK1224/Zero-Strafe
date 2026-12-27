@@ -26,6 +26,9 @@ Tools/
 
 # External Fab / Megascans imported packs & imported third-party UE assets
 Content/Scene_UnfinishedBuilding/
+Content/Characters/UEFN_Mannequin/
+Content/Misc/SandboxAnimCurveCompressionSettings.uasset
+Content/ZeroStrafe/GASP/
 Content/ZeroStrafe/Characters/
 Content/ZeroStrafe/Audio/
 Content/ZeroStrafe/Props/
@@ -34,6 +37,8 @@ Content/ZeroStrafe/Props/
 RawAssets/Characters/
 RawAssets/Audio/
 RawAssets/References/
+RawAssets/Environments/Textures_CC0/*
+!RawAssets/Environments/Textures_CC0/manifest_attribution.json
 *.pmx
 *.pmd
 *.vmd
