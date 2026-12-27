@@ -14,7 +14,8 @@
 |---|---|---|---|---|---|
 | DBG-001 | 2026-12-27 | `Lvl_MVPArena` / `SK_Lily` / `SM_HeroRifle` / `ZeroStrafeLilyAnimInstance` | PIE 严重穿模：静止时角色缩为 1.4 cm 隐身、移动时步枪放大 100 倍吞没相机、下半身浮空 4.5 m、受击/开火时上半身坍缩、角色材质全部退回棋盘格 | P0（阻断） | 已验证关闭 |
 | DBG-002 | 2026-12-27 | `Lvl_MVPArena` / 光照与后处理 | PIE 阴影面积过大且暗部死黑：10 m 围墙配 14° 低太阳角遮蔽 ≥46% 地面（含出生点），曝光下限锁死 +0.65 EV100 导致阴影区欠曝压黑 | P0（阻断） | 已验证关闭 |
-| DBG-003 | 2026-12-27 | `ZeroStrafeLilyAnimInstance` / GASP 运行时重定向 | GPU 实机 PIE 中主角 Lily 整具身体前倾约 90° 水平趴在地面：`EvaluateGaspRetargetedPose()` 将根骨 `[0] 全ての親` 的 `(90.56°, 0, 0)` RefPose 旋转覆写为 `FQuat::Identity` | P0（阻断） | 待 Codex 修复 |
+| DBG-003 | 2026-12-27 | `ZeroStrafeLilyAnimInstance` / GASP 运行时重定向 | GPU 实机 PIE 中主角 Lily 整具身体前倾约 90° 水平趴在地面：`EvaluateGaspRetargetedPose()` 将根骨 `[0] 全ての親` 的 `(90.56°, 0, 0)` RefPose 旋转覆写为 `FQuat::Identity` | P0（阻断） | 已验证关闭 |
+| DBG-004 | 2026-12-27 | `ZeroStrafeLilyAnimInstance` / `WeaponSocket` / GASP 持枪 | GASP 恢复直立后，持枪握姿与枪械朝向异常：待机步枪横架胸前、跑动枪口旋转 90°–120° 指地、开火未抵肩且双手偏离握把/护木；另检出 `OVERCHARGE` 全息字样镜像反转与 GPU 离屏日志 2 条 VSM 非 Nanite 队列溢出警告 | P1（高优） | 待确认修复 |
 
 ---
 
@@ -218,7 +219,7 @@
 ## DBG-003：GASP 运行时重定向导致主角 Lily 水平趴地
 
 - **发现日期**：2026-12-27
-- **状态**：待 Codex 修复（已派单 `C-ANIM-01`）
+- **状态**：已验证关闭（2026-12-27：Codex `C-ANIM-01` 已修复根骨 RefPose 还原，6 态头高 `135.31–138.35 cm`、膝盖前弯、全骨缩放 `1.0`；`preview_lily_{anim,run,fire}.png` 审图确认角色站立/奔跑/开火均直立落地、头发裙摆垂坠自然；次生持枪朝向与握姿偏差已拆立为 `DBG-004`）
 - **涉及文件与资产**：
   - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp`（第 971–1039 行）
   - `Source/ZeroStrafe/ZeroStrafeGaspDriverAnimInstance.cpp`（第 610–622 行）
@@ -248,3 +249,27 @@
 1. 在 `EvaluateGaspRetargetedPose()`（及 `ZeroStrafeGaspDriverAnimInstance.cpp:614-618`）中将根骨归位改为还原 `OutPose.Pose.GetBoneContainer().GetRefPoseTransform(FCompactPoseBoneIndex(0))`，保留根骨自身 RefPose 旋转与平移，禁止强写 `Identity`。
 2. 实测读回 GASP Idle / Run / Sprint / Stop / CombatAim 五态下 `頭`、`上半身1`、`腰`、`下半身`、`足首D_L/R`、`手首_L/R` 组件空间坐标与前向朝向，排查 `RTG_UEFNToLily` 与 `ApplyFootIK` 是否存在次生偏转，确认完全直立、脸朝前、膝盖前弯不反折。
 3. 在 `ZeroStrafe.Polish.AnimAndTracer` 补全直立高度断言（`頭.Z ∈ [130, 155]`、`腰.Z ∈ [80, 110]`、`頭.Z - 足首D_L.Z >= 110`）与全骨缩放 `1.0` 断言，并离屏输出角色站立/跑动/开火截图目视验收。
+
+---
+
+## DBG-004：GASP 直立修复后持枪朝向错位与开火未抵肩
+
+- **发现日期**：2026-12-27
+- **状态**：待确认修复
+- **涉及文件与资产**：
+  - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.h` / `.cpp`
+  - `Content/ZeroStrafe/GASP/RTG_UEFNToLily`、`SK_Lily_Skeleton`（`WeaponSocket`）
+  - 实拍证据：`RawAssets/Environments/CyberHub/preview_lily_anim.png`、`preview_lily_run.png`、`preview_lily_fire.png`、`Saved/Logs/ZSShots.log`
+
+### 1. 现象（审图子代理 2026-12-27 复核确认）
+
+1. **待机（`preview_lily_anim.png`）**：步枪横架在胸前且枪口指向角色左侧，枪托与握把悬空在画面左侧，右手未握握把。
+2. **跑动（`preview_lily_run.png`）**：步枪发生约 90°–120° 偏转，枪托斜指前上方天空、枪管斜指向下后方贴近腿部。
+3. **开火（`preview_lily_fire.png`）**：步枪未抵肩，双手偏离握把/护木位置，头部与躯干未顺枪管瞄准，双脚并拢偏直。
+4. **顺带检出**：背景建筑全息字样 `OVERCHARGE` 渲染为左右镜像（`EGRAHCREVO`）；`Saved/Logs/ZSShots.log` 存在 2 条 `LogRenderer: [VSM] Non-Nanite Marking Job Queue overflow` 警告（后续性能轮收口）。
+
+### 2. 高可能根因与排查方向
+
+1. `WeaponSocket` 是按旧 `RTG_MannyToLily` 的 `Lily_MF_Rifle_Idle_ADS` 反算的，切到 GASP `RTG_UEFNToLily` 后 `腕_R`/`手首_R` 的局部轴向与持枪上半身混合权重发生变化，导致非开火态（甚至开火态）手腕旋转偏移。
+2. 上半身持枪分层与 GASP 下半身/臂部姿态混合时，可能未完全锁定右臂与双手至步枪持握基准姿态，导致跑动摆臂直接带动步枪大幅翻转。
+3. 建议下一轮程序修复时：在 `ZeroStrafeLilyAnimInstance.cpp` 中核对 GASP 激活时上半身 `上半身/肩/腕/ひじ/手首` 的权重覆写与 `ApplyProceduralAimAndStance()` 的手腕对齐参考系，并在 3 态实拍图中目视闭环验收。

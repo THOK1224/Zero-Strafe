@@ -1,22 +1,27 @@
 /**
  *******************************************************************************
  * @file  ZeroStrafeLilyAnimInstance.cpp
- * @brief 主角 Lily 原生动画实例：8 向双序列归一化相位混合、状态淡入淡出、
- *        步频同步与 Procedural Lean、Aim Pitch 俯仰联动、三态持枪与后坐、
- *        左手护木 Two-Bone IK、KawaiiPhysics 驱动与 WeaponSocket 自动装配。
+ * @brief 主角 Lily 原生动画实例实现：GASP Motion Matching 运行时重定向 +
+ *        UE5 原生 Inertialization + 上半身持枪分层 + 地面 Foot IK +
+ *        Aim Pitch 俯仰联动 + 射击枪口对准 + 左手护木 Two-Bone IK + KawaiiPhysics。
  *******************************************************************************
  */
 #include "ZeroStrafeLilyAnimInstance.h"
 #include "ZeroStrafe.h"
 #include "ZeroStrafeCharacter.h"
+#include "ZeroStrafeGaspDriverAnimInstance.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
 #include "AnimationRuntime.h"
 #include "BonePose.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/SkeletalMeshSocket.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Retargeter/IKRetargeter.h"
 #include "TwoBoneIK.h"
 
 namespace
@@ -47,7 +52,8 @@ namespace
 		Node.TargetFramerate = 60;
 		Node.TeleportDistanceThreshold = 150.0f;
 		Node.TeleportRotationThreshold = 60.0f;
-		Node.PhysicsSettings.Damping = 0.16f;
+		Node.Gravity = FVector(0,0,-980);
+		Node.PhysicsSettings.Damping = 0.24f;
 		Node.PhysicsSettings.Stiffness = 0.12f;
 		Node.PhysicsSettings.WorldDampingLocation = 0.80f;
 		Node.PhysicsSettings.WorldDampingRotation = 0.80f;
@@ -59,11 +65,11 @@ namespace
 	{
 		Node.BoneForwardAxis = EBoneForwardAxis::Y_Negative;
 		Node.DummyBoneLength = 4.0f;
-		// スカート 20 链每段已约 3 cm（小于碰撞半径 3.5 cm），无需额外 BoneSubdivisionCount
 		Node.TargetFramerate = 60;
 		Node.TeleportDistanceThreshold = 150.0f;
 		Node.TeleportRotationThreshold = 60.0f;
-		Node.PhysicsSettings.Damping = 0.18f;
+		Node.Gravity = FVector(0,0,-650);
+		Node.PhysicsSettings.Damping = 0.22f;
 		Node.PhysicsSettings.Stiffness = 0.14f;
 		Node.PhysicsSettings.WorldDampingLocation = 0.84f;
 		Node.PhysicsSettings.WorldDampingRotation = 0.84f;
@@ -116,7 +122,6 @@ namespace
 	{
 		Node.SphericalLimits.Reset();
 		Node.CapsuleLimits.Reset();
-		// 頭/首/上半身1/上半身2 均沿局部 -Y 向上延伸，球心按骨段中心微调
 		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("頭"), FVector(0.f, -8.f, 0.f), 11.5f);
 		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("首"), FVector(0.f, -4.f, 0.f), 6.5f);
 		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("上半身1"), FVector(0.f, -6.f, 0.f), 12.0f);
@@ -129,7 +134,6 @@ namespace
 		Node.CapsuleLimits.Reset();
 		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("腰"), FVector::ZeroVector, 10.5f);
 		AddSphereLimitIfPresent(Node.SphericalLimits, RefSkel, TEXT("下半身"), FVector::ZeroVector, 11.5f);
-		// 足D_L / 足D_R 沿局部 +Y 向下延伸约 41 cm；FCapsuleLimit 沿局部 Z 轴拉伸，绕 X 旋 90° 对齐 +Y
 		AddCapsuleLimitIfPresent(Node.CapsuleLimits, RefSkel, TEXT("足D_L"), FVector(0.f, 20.5f, 0.f), FRotator(0.f, 0.f, 90.f), 7.5f, 34.f);
 		AddCapsuleLimitIfPresent(Node.CapsuleLimits, RefSkel, TEXT("足D_R"), FVector(0.f, 20.5f, 0.f), FRotator(0.f, 0.f, 90.f), 7.5f, 34.f);
 	}
@@ -235,29 +239,6 @@ namespace
 		}
 	}
 
-	void BlendFromTransformArray(FCompactPose& InOutTarget, const TArray<FTransform>& FromPose, float TargetAlpha)
-	{
-		const float W = FMath::Clamp(TargetAlpha, 0.f, 1.f);
-		const int32 NumBones = InOutTarget.GetNumBones();
-		if (W >= 1.f - KINDA_SMALL_NUMBER || FromPose.Num() != NumBones)
-		{
-			return;
-		}
-		for (int32 i = 0; i < NumBones; ++i)
-		{
-			const FCompactPoseBoneIndex Idx(i);
-			const FTransform& A = FromPose[i];
-			FTransform& B = InOutTarget[Idx];
-			B.SetTranslation(FMath::Lerp(A.GetTranslation(), B.GetTranslation(), W));
-			B.SetRotation(FQuat::FastLerp(A.GetRotation(), B.GetRotation(), W).GetNormalized());
-			B.SetScale3D(FMath::Lerp(A.GetScale3D(), B.GetScale3D(), W));
-		}
-	}
-
-	/**
-	 * 在组件空间绕指定轴向（+X=角色左侧，+Y=角色前方，+Z=角色上方）叠加旋转到局部骨骼姿态，
-	 * 通过累积父级增量旋转保持整条子骨链精确联动而无需反复重建 CSPose。
-	 */
 	void ApplyCSChainDeltaRotation(
 		FCompactPose& LocalPose,
 		FCSPose<FCompactPose>& RefCSPose,
@@ -281,8 +262,6 @@ namespace
 		InOutAccumParentDeltaCS = (DeltaQuatCS * InOutAccumParentDeltaCS).GetNormalized();
 	}
 
-	// 组件空间旋转约定（Mesh 相对旋转 Yaw=-90°：+Y 为角色前方，+X 为角色左侧，+Z 为角色上方）：
-	// 绕 +X 正转 = 抬头 / 枪口上扬；绕 +X 负转 = 低头 / 前倾；绕 +Y 负转 = 向右倾斜；绕 +Z 负转 = 向左偏转。
 	FQuat MakeCSPitchUpQuat(float Degrees)
 	{
 		return FQuat(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(Degrees));
@@ -300,10 +279,10 @@ namespace
 
 	float ResolveStateBlendDuration(ELilyLocomotionState From, ELilyLocomotionState To)
 	{
-		if (To == ELilyLocomotionState::Dead) return 0.18f;
-		if (To == ELilyLocomotionState::Dash || From == ELilyLocomotionState::Dash) return 0.12f;
+		if (To == ELilyLocomotionState::Dead) return 0.20f;
+		if (To == ELilyLocomotionState::Dash || From == ELilyLocomotionState::Dash) return 0.14f;
 		if (To == ELilyLocomotionState::JumpStart || To == ELilyLocomotionState::JumpLand) return 0.12f;
-		return 0.15f;
+		return 0.16f;
 	}
 
 #if WITH_EDITOR
@@ -334,17 +313,92 @@ namespace
 
 /* ============================================================================
  *
- * 【第 1 层】FZeroStrafeLilyAnimInstanceProxy：动画状态机、动态持枪与物理驱动
+ * 【第 1 层】FZeroStrafeLilyAnimInstanceProxy：GASP 重定向、动态持枪与物理驱动
  *
  * ==========================================================================*/
 
 void FZeroStrafeLilyAnimInstanceProxy::Initialize(UAnimInstance* InAnimInstance)
 {
 	FAnimInstanceProxy::Initialize(InAnimInstance);
+
+	BaseInertializer.Reset();
+
 	ApplyDefaultHairPhysics(HairPhysicsNode);
 	ApplyDefaultSkirtPhysics(SkirtPhysicsNode);
 	HairPhysicsNode.OnInitializeAnimInstance(this, InAnimInstance);
 	SkirtPhysicsNode.OnInitializeAnimInstance(this, InAnimInstance);
+}
+
+void FZeroStrafeLilyAnimInstanceProxy::UpdateRetargetProcessor(const USkeletalMesh* TargetMesh)
+{
+	if (!TargetMesh || !DriverSourceMeshAsset || !RetargeterAsset)
+	{
+		return;
+	}
+	if (RetargetProcessor.IsInitialized() &&
+		RetargetInitializedTargetMesh.Get() == TargetMesh &&
+		RetargetInitializedAsset.Get() == RetargeterAsset)
+	{
+		return;
+	}
+	FRetargetInitParameters Params;
+	Params.SourceSkeletalMesh = DriverSourceMeshAsset;
+	Params.TargetSkeletalMesh = TargetMesh;
+	Params.RetargeterAsset = RetargeterAsset;
+	Params.bSuppressWarnings = true;
+	RetargetProcessor.Initialize(Params);
+	RetargetInitializedTargetMesh = TargetMesh;
+	RetargetInitializedAsset = RetargeterAsset;
+	UE_LOG(LogZeroStrafe, Log, TEXT("LilyAnimInstance RTG_UEFNToLily initialized: ok=%d"), RetargetProcessor.IsInitialized() ? 1 : 0);
+}
+
+void FZeroStrafeLilyAnimInstanceProxy::SampleFootGroundTraces(const AZeroStrafeCharacter* OwnerChar, float DeltaSeconds)
+{
+	if (!OwnerChar || !OwnerChar->GetWorld() || !OwnerChar->GetMesh() || !OwnerChar->GetCapsuleComponent() ||
+		bIsFalling || bIsRolling || bIsDead)
+	{
+		SmoothedFootOffsetZL = FMath::FInterpTo(SmoothedFootOffsetZL, 0.f, DeltaSeconds, 12.f);
+		SmoothedFootOffsetZR = FMath::FInterpTo(SmoothedFootOffsetZR, 0.f, DeltaSeconds, 12.f);
+		SmoothedFootNormalCSL = FMath::VInterpTo(SmoothedFootNormalCSL, FVector::UpVector, DeltaSeconds, 10.f);
+		SmoothedFootNormalCSR = FMath::VInterpTo(SmoothedFootNormalCSR, FVector::UpVector, DeltaSeconds, 10.f);
+		bFootHitL = false;
+		bFootHitR = false;
+		return;
+	}
+
+	const USkeletalMeshComponent* SkelComp = OwnerChar->GetMesh();
+	const UWorld* World = OwnerChar->GetWorld();
+	const float CapsuleBottomZ = OwnerChar->GetActorLocation().Z - OwnerChar->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(LilyFootIK), false, OwnerChar);
+
+	auto TraceOneFoot = [&](const TCHAR* BoneName, float& InOutOffsetZ, FVector& InOutNormalCS, bool& OutHit)
+	{
+		const int32 BoneIdx = SkelComp->GetBoneIndex(BoneName);
+		if (BoneIdx == INDEX_NONE)
+		{
+			OutHit = false;
+			InOutOffsetZ = FMath::FInterpTo(InOutOffsetZ, 0.f, DeltaSeconds, 12.f);
+			return;
+		}
+		const FVector FootWorld = SkelComp->GetBoneTransform(BoneName, RTS_World).GetLocation();
+		const FVector Start(FootWorld.X, FootWorld.Y, CapsuleBottomZ + 45.f);
+		const FVector End(FootWorld.X, FootWorld.Y, CapsuleBottomZ - 55.f);
+		FHitResult Hit;
+		const bool bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Query)
+			&& Hit.bBlockingHit
+			&& Hit.ImpactNormal.Z > 0.55f
+			&& !Cast<APawn>(Hit.GetActor());
+		OutHit = bHit;
+		const float TargetOffsetZ = bHit ? FMath::Clamp(Hit.ImpactPoint.Z - CapsuleBottomZ, -22.f, 18.f) : 0.f;
+		const FVector TargetNormalCS = bHit
+			? SkelComp->GetComponentTransform().InverseTransformVectorNoScale(Hit.ImpactNormal).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector)
+			: FVector::UpVector;
+		InOutOffsetZ = FMath::FInterpTo(InOutOffsetZ, TargetOffsetZ, DeltaSeconds, 14.f);
+		InOutNormalCS = FMath::VInterpTo(InOutNormalCS, TargetNormalCS, DeltaSeconds, 12.f).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	};
+
+	TraceOneFoot(TEXT("足首D_L"), SmoothedFootOffsetZL, SmoothedFootNormalCSL, bFootHitL);
+	TraceOneFoot(TEXT("足首D_R"), SmoothedFootOffsetZR, SmoothedFootNormalCSR, bFootHitR);
 }
 
 void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -354,6 +408,8 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 	const UZeroStrafeLilyAnimInstance* LilyAnim = Cast<UZeroStrafeLilyAnimInstance>(InAnimInstance);
 	if (LilyAnim)
 	{
+		RetargeterAsset = LilyAnim->RetargeterUEFNToLily.Get();
+		DriverSourceMeshAsset = LilyAnim->DriverSourceMesh.Get();
 		SeqIdleADS = LilyAnim->AnimIdleADS.Get();
 		SeqJogFwd = LilyAnim->AnimJogFwd.Get();
 		SeqJogBwd = LilyAnim->AnimJogBwd.Get();
@@ -382,6 +438,10 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 	BreathClock += ClampedDt;
 
 	float TargetAimPitch = 0.f;
+	bDriverPoseValid = false;
+	ActiveGaspDbName = NAME_None;
+	ActiveGaspAnimName = NAME_None;
+
 	const AZeroStrafeCharacter* OwnerChar = InAnimInstance ? Cast<AZeroStrafeCharacter>(InAnimInstance->TryGetPawnOwner()) : nullptr;
 	if (OwnerChar)
 	{
@@ -411,6 +471,32 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 		{
 			bHasAimTargetCS = false;
 		}
+
+		// 采样隐藏的 GASP 驱动网格 ComponentSpace 姿态（去缩放），供 Evaluate 运行时重定向
+		if (SkelComp)
+		{
+			UpdateRetargetProcessor(SkelComp->GetSkeletalMeshAsset());
+		}
+		if (const USkeletalMeshComponent* DriverMesh = OwnerChar->GetLocomotionDriverMesh())
+		{
+			const UZeroStrafeGaspDriverAnimInstance* DriverAnim = Cast<UZeroStrafeGaspDriverAnimInstance>(DriverMesh->GetAnimInstance());
+			const TArray<FTransform>& SrcTransforms = DriverMesh->GetComponentSpaceTransforms();
+			if (DriverAnim && DriverAnim->HasValidMatch() && SrcTransforms.Num() > 0 && RetargetProcessor.IsInitialized())
+			{
+				DriverPoseCS.Reset();
+				DriverPoseCS.Append(SrcTransforms);
+				for (FTransform& TM : DriverPoseCS)
+				{
+					TM.SetScale3D(FVector::OneVector);
+				}
+				RetargetProcessor.ApplySourceScaleToPose(DriverPoseCS);
+				bDriverPoseValid = true;
+				ActiveGaspDbName = DriverAnim->GetActiveDatabaseName();
+				ActiveGaspAnimName = DriverAnim->GetActiveAnimName();
+			}
+		}
+
+		SampleFootGroundTraces(OwnerChar, ClampedDt);
 	}
 	else
 	{
@@ -426,9 +512,10 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 		bIsReloading = false;
 		bIsDead = false;
 		bHasAimTargetCS = false;
+		bFootHitL = false;
+		bFootHitR = false;
 	}
 
-	// 平滑速度、方向角与加减速倾角
 	SmoothedGroundSpeed = FMath::FInterpTo(SmoothedGroundSpeed, GroundSpeed, ClampedDt, 14.f);
 	SmoothedLocalForward = FMath::FInterpTo(SmoothedLocalForward, LocalForward, ClampedDt, 14.f);
 	SmoothedLocalRight = FMath::FInterpTo(SmoothedLocalRight, LocalRight, ClampedDt, 14.f);
@@ -457,7 +544,6 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 	const float TargetWalkRing = (bIsAiming && GroundSpeed < 360.f) ? 1.f : 0.f;
 	WalkRingAlpha = FMath::FInterpTo(WalkRingAlpha, TargetWalkRing, ClampedDt, 10.f);
 
-	// 步频同步 + 归一化相位推进（消除不同方向序列长度差异造成的跳帧）
 	const UAnimSequence* JogRing[8] = {
 		SeqJogFwd, SeqJogFwdRight, SeqJogRight, SeqJogBwdRight,
 		SeqJogBwd, SeqJogBwdLeft, SeqJogLeft, SeqJogFwdLeft
@@ -488,7 +574,7 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 		LocomotionPhase = FMath::Fmod(LocomotionPhase + (ClampedDt * LocomotionPlayRate) / EffectiveCycleLen, 1.f);
 	}
 
-	// Procedural Lean：结合瞬时局部加速度与稳态移动速度计算轻微前倾/侧倾
+	// Procedural Lean
 	float TargetLeanFwd = 0.f;
 	float TargetLeanRight = 0.f;
 	if (!bIsDead && !bIsRolling && !bIsFalling && ClampedDt > KINDA_SMALL_NUMBER)
@@ -508,7 +594,7 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 	SmoothedLeanFwdDeg = FMath::FInterpTo(SmoothedLeanFwdDeg, TargetLeanFwd, ClampedDt, 8.f);
 	SmoothedLeanRightDeg = FMath::FInterpTo(SmoothedLeanRightDeg, TargetLeanRight, ClampedDt, 8.f);
 
-	// 宏状态机判定（Grounded / JumpStart / JumpFall / JumpLand / Dash / Dead）
+	// 宏状态机判定
 	const bool bJustJumped = bIsFalling && !bWasFalling;
 	const bool bJustLanded = !bIsFalling && bWasFalling;
 	bWasFalling = bIsFalling;
@@ -553,14 +639,9 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 				JumpStartTime += ClampedDt;
 				FallLoopTime += ClampedDt;
 				const float StartLen = SeqJumpStart ? SeqJumpStart->GetPlayLength() : 0.f;
-				if (SeqJumpStart && JumpStartTime < StartLen * 0.9f)
-				{
-					CurrentState = ELilyLocomotionState::JumpStart;
-				}
-				else
-				{
-					CurrentState = ELilyLocomotionState::JumpFall;
-				}
+				CurrentState = (SeqJumpStart && JumpStartTime < StartLen * 0.9f)
+					? ELilyLocomotionState::JumpStart
+					: ELilyLocomotionState::JumpFall;
 			}
 			else if (SeqJumpLand && JumpLandTime >= 0.f && JumpLandTime < 0.24f)
 			{
@@ -573,7 +654,20 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 		}
 	}
 
-	// 动态持枪：跑动时保持自然正常持枪，开火或右键瞄准时快速进入 CombatAim 并将枪口对准准星目标点
+	const bool bUseGaspNow = bDriverPoseValid
+		&& CurrentState != ELilyLocomotionState::Dash
+		&& CurrentState != ELilyLocomotionState::Dead;
+	bGaspPoseActive = bUseGaspNow;
+
+	// 使用五次多项式惯性混合器处理宏状态或 GASP↔Fallback 切换
+	if (CurrentState != PrevEvaluatedState || bGaspPoseActive != bPrevGaspPoseActive)
+	{
+		const float Duration = ResolveStateBlendDuration(PrevEvaluatedState, CurrentState);
+		BaseInertializer.Request(Duration);
+		PrevEvaluatedState = CurrentState;
+		bPrevGaspPoseActive = bGaspPoseActive;
+	}
+
 	const bool bCanAimAndHold = !bIsDead && !bIsRolling;
 	AimPitchWeight = FMath::FInterpTo(AimPitchWeight, bCanAimAndHold ? 1.f : 0.f, ClampedDt, 12.f);
 	SmoothedAimPitch = FMath::FInterpTo(SmoothedAimPitch, TargetAimPitch, ClampedDt, 16.f);
@@ -582,7 +676,6 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 	CombatAimAlpha = FMath::FInterpTo(CombatAimAlpha, bWantCombatAim ? 1.f : 0.f, ClampedDt, bWantCombatAim ? 18.f : 5.5f);
 	AdsStanceAlpha = FMath::FInterpTo(AdsStanceAlpha, (bCanAimAndHold && bIsAiming) ? 1.f : 0.f, ClampedDt, 14.f);
 
-	// 跑动与正常移动时左手同样稳稳托在护木上，仅在换弹、翻滚、检视或死亡时平滑松开
 	const bool bWantLeftHandIK = bHasWeaponSocket && bCanAimAndHold && !bIsReloading && !bIsInspecting && ReloadActionTime < 0.f;
 	LeftHandIKAlpha = FMath::FInterpTo(LeftHandIKAlpha, bWantLeftHandIK ? 1.f : 0.f, ClampedDt, 12.f);
 
@@ -596,24 +689,13 @@ void FZeroStrafeLilyAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, 
 	if (bPendingPhysicsReset)
 	{
 		bPendingPhysicsReset = false;
-		if (bHairPhysicsReady)
-		{
-			HairPhysicsNode.ResetDynamics(ETeleportType::ResetPhysics);
-		}
-		if (bSkirtPhysicsReady)
-		{
-			SkirtPhysicsNode.ResetDynamics(ETeleportType::ResetPhysics);
-		}
+		BaseInertializer.Reset();
+		if (bHairPhysicsReady) HairPhysicsNode.ResetDynamics(ETeleportType::ResetPhysics);
+		if (bSkirtPhysicsReady) SkirtPhysicsNode.ResetDynamics(ETeleportType::ResetPhysics);
 	}
 
-	if (bHairPhysicsReady)
-	{
-		HairPhysicsNode.PreUpdate(InAnimInstance);
-	}
-	if (bSkirtPhysicsReady)
-	{
-		SkirtPhysicsNode.PreUpdate(InAnimInstance);
-	}
+	if (bHairPhysicsReady) HairPhysicsNode.PreUpdate(InAnimInstance);
+	if (bSkirtPhysicsReady) SkirtPhysicsNode.PreUpdate(InAnimInstance);
 }
 
 void FZeroStrafeLilyAnimInstanceProxy::Update(float DeltaSeconds)
@@ -621,14 +703,8 @@ void FZeroStrafeLilyAnimInstanceProxy::Update(float DeltaSeconds)
 	FAnimInstanceProxy::Update(DeltaSeconds);
 
 	const FAnimationUpdateContext UpdateCtx(this, DeltaSeconds);
-	if (bHairPhysicsReady)
-	{
-		HairPhysicsNode.UpdateInternal(UpdateCtx);
-	}
-	if (bSkirtPhysicsReady)
-	{
-		SkirtPhysicsNode.UpdateInternal(UpdateCtx);
-	}
+	if (bHairPhysicsReady) HairPhysicsNode.UpdateInternal(UpdateCtx);
+	if (bSkirtPhysicsReady) SkirtPhysicsNode.UpdateInternal(UpdateCtx);
 }
 
 void FZeroStrafeLilyAnimInstanceProxy::CacheBones()
@@ -640,6 +716,14 @@ void FZeroStrafeLilyAnimInstanceProxy::CacheBones()
 	{
 		return;
 	}
+
+	CompactToTargetBoneIndexMap.Reset();
+	const TArray<FBoneIndexType>& RequiredBonesArray = BoneContainer.GetBoneIndicesArray();
+	for (int32 CompactIdx = 0; CompactIdx < RequiredBonesArray.Num(); ++CompactIdx)
+	{
+		CompactToTargetBoneIndexMap.Emplace(CompactIdx, RequiredBonesArray[CompactIdx]);
+	}
+
 	CacheProceduralBones(BoneContainer);
 	RebuildUpperBodyMask(BoneContainer);
 	ConfigurePhysicsNodes(BoneContainer);
@@ -647,10 +731,16 @@ void FZeroStrafeLilyAnimInstanceProxy::CacheBones()
 
 void FZeroStrafeLilyAnimInstanceProxy::CacheProceduralBones(const FBoneContainer& InBoneContainer)
 {
+	IdxPelvis = FindCompactBone(InBoneContainer, TEXT("腰"), TEXT("pelvis"));
 	IdxSpine0 = FindCompactBone(InBoneContainer, TEXT("上半身"), TEXT("spine_01"));
 	IdxSpine1 = FindCompactBone(InBoneContainer, TEXT("上半身2"), TEXT("spine_03"));
 	IdxSpine2 = FindCompactBone(InBoneContainer, TEXT("上半身1"), TEXT("spine_05"));
 	IdxHead = FindCompactBone(InBoneContainer, TEXT("頭"), TEXT("head"));
+	HeadRestCS = FQuat::Identity;
+	for (auto Index = IdxHead; Index.IsValid(); Index = InBoneContainer.GetParentBoneIndex(Index))
+	{
+		HeadRestCS = InBoneContainer.GetRefPoseTransform(Index).GetRotation() * HeadRestCS;
+	}
 
 	IdxClavicleR = FindCompactBone(InBoneContainer, TEXT("肩_R"), TEXT("clavicle_r"));
 	IdxUpperArmR = FindCompactBone(InBoneContainer, TEXT("腕_R"), TEXT("upperarm_r"));
@@ -660,6 +750,14 @@ void FZeroStrafeLilyAnimInstanceProxy::CacheProceduralBones(const FBoneContainer
 	IdxUpperArmL = FindCompactBone(InBoneContainer, TEXT("腕_L"), TEXT("upperarm_l"));
 	IdxLowerArmL = FindCompactBone(InBoneContainer, TEXT("ひじ_L"), TEXT("lowerarm_l"));
 	IdxHandL = FindCompactBone(InBoneContainer, TEXT("手首_L"), TEXT("hand_l"));
+
+	IdxThighL = FindCompactBone(InBoneContainer, TEXT("足D_L"), TEXT("thigh_l"));
+	IdxCalfL = FindCompactBone(InBoneContainer, TEXT("ひざD_L"), TEXT("calf_l"));
+	IdxFootL = FindCompactBone(InBoneContainer, TEXT("足首D_L"), TEXT("foot_l"));
+
+	IdxThighR = FindCompactBone(InBoneContainer, TEXT("足D_R"), TEXT("thigh_r"));
+	IdxCalfR = FindCompactBone(InBoneContainer, TEXT("ひざD_R"), TEXT("calf_r"));
+	IdxFootR = FindCompactBone(InBoneContainer, TEXT("足首D_R"), TEXT("foot_r"));
 
 	bHasWeaponSocket = false;
 	WeaponSocketRelTM = FTransform::Identity;
@@ -786,7 +884,7 @@ void FZeroStrafeLilyAnimInstanceProxy::EvaluateDirectionalRing(
 	if (SeqB && SeqB != SeqA && SmoothAlpha > KINDA_SMALL_NUMBER)
 	{
 		FPoseContext PoseB(OutPose);
-		const float LenB = (SeqB->GetPlayLength() > KINDA_SMALL_NUMBER) ? SeqB->GetPlayLength() : 1.f;
+		const float LenB = (SeqB && SeqB->GetPlayLength() > KINDA_SMALL_NUMBER) ? SeqB->GetPlayLength() : 1.f;
 		SampleSequencePose(SeqB, Phase * LenB, true, PoseB);
 		BlendLocalPoses(OutPose.Pose, PoseB.Pose, SmoothAlpha);
 	}
@@ -822,7 +920,6 @@ void FZeroStrafeLilyAnimInstanceProxy::EvaluateGroundedPose(FPoseContext& OutPos
 		BlendLocalPoses(OutPose.Pose, WalkPose.Pose, WalkRingAlpha);
 	}
 
-	// 0–150 cm/s 区间平滑混合 Idle <-> Move，避免起停瞬切
 	if (MoveWeight < 1.f - KINDA_SMALL_NUMBER)
 	{
 		FPoseContext IdlePose(OutPose);
@@ -858,6 +955,104 @@ void FZeroStrafeLilyAnimInstanceProxy::EvaluateBaseStatePose(ELilyLocomotionStat
 	}
 }
 
+bool FZeroStrafeLilyAnimInstanceProxy::EvaluateGaspRetargetedPose(ELilyLocomotionState State, FPoseContext& OutPose)
+{
+	if (!bGaspPoseActive || !RetargetProcessor.IsInitialized() || DriverPoseCS.IsEmpty() || CompactToTargetBoneIndexMap.IsEmpty())
+	{
+		return false;
+	}
+
+	// 1) 运行时重定向：UEFN_Mannequin (GASP Motion Matching) -> SK_Lily
+	OutPose.ResetToRefPose();
+	FRetargetRunParameters Params;
+	Params.SourceGlobalPose = &DriverPoseCS;
+	Params.DeltaTime = LastDeltaSeconds;
+	Params.LOD = GetLODLevel();
+	Params.QualityTier = 0;
+	const TArray<FTransform>& RetargetedPose = RetargetProcessor.RunRetargeter(Params);
+	if (RetargetedPose.IsEmpty())
+	{
+		return false;
+	}
+
+	FCSPose<FCompactPose> ComponentPose;
+	ComponentPose.InitPose(OutPose.Pose);
+	const FCompactPose& CompactPose = ComponentPose.GetPose();
+	for (const TPair<int32, int32>& Pair : CompactToTargetBoneIndexMap)
+	{
+		const FCompactPoseBoneIndex CompactBoneIdx(Pair.Key);
+		const int32 TargetBoneIdx = Pair.Value;
+		if (CompactPose.IsValidIndex(CompactBoneIdx) && RetargetedPose.IsValidIndex(TargetBoneIdx))
+		{
+			FTransform SafeTM = RetargetedPose[TargetBoneIdx];
+			SafeTM.SetScale3D(FVector::OneVector);
+			ComponentPose.SetComponentSpaceTransform(CompactBoneIdx, SafeTM);
+		}
+	}
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(ComponentPose, OutPose.Pose);
+
+	// 严格保持全骨缩放为 1.0，防止重定向或父级变换引入异常缩放
+	const int32 NumBones = OutPose.Pose.GetNumBones();
+	for (int32 i = 0; i < NumBones; ++i)
+	{
+		OutPose.Pose[FCompactPoseBoneIndex(i)].SetScale3D(FVector::OneVector);
+	}
+	if (NumBones > 0)
+	{
+		// Lily 子骨使用根骨自身的参考轴，清零旋转会使整个骨架水平翻倒。
+		const FCompactPoseBoneIndex Root(0);
+		OutPose.Pose[Root] = OutPose.Pose.GetBoneContainer().GetRefPoseTransform(Root);
+	}
+
+	// 2) 上半身持枪分层。GASP 的骨盆俯仰会叠加到持枪姿势与程序前倾上。
+	if (UpperBodyMask.Num() == NumBones)
+	{
+		FPoseContext HoldPose(OutPose);
+		EvaluateBaseStatePose(State, HoldPose);
+		for (int32 i = 0; i < NumBones; ++i)
+		{
+			if (!UpperBodyMask[i])
+			{
+				continue;
+			}
+			const FCompactPoseBoneIndex Idx(i);
+			// 躯干保留适度 GASP 律动，避免蹲起过渡动作抬偏持枪仰角
+			float HoldAlpha = 1.0f;
+			if (Idx == IdxSpine0) HoldAlpha = 0.72f;
+			else if (Idx == IdxSpine1) HoldAlpha = 0.85f;
+			FTransform& Dst = OutPose.Pose[Idx];
+			const FTransform& Src = HoldPose.Pose[Idx];
+			Dst.SetTranslation(FMath::Lerp(Dst.GetTranslation(), Src.GetTranslation(), HoldAlpha));
+			Dst.SetRotation(FQuat::FastLerp(Dst.GetRotation(), Src.GetRotation(), HoldAlpha).GetNormalized());
+			Dst.SetScale3D(FVector::OneVector);
+		}
+		if (State == ELilyLocomotionState::Grounded && IdxPelvis.IsValid() && IdxHead.IsValid())
+		{
+			FCSPose<FCompactPose> Mixed;
+			Mixed.InitPose(OutPose.Pose);
+			FTransform Hip = Mixed.GetComponentSpaceTransform(IdxPelvis);
+			const FVector Spine = Mixed.GetComponentSpaceTransform(IdxHead).GetLocation() - Hip.GetLocation();
+			const double Pitch = FMath::Atan2(Spine.Y, Spine.Z);
+			const double Excess = Pitch - FMath::Clamp(Pitch, -0.24, 0.18);
+			Hip.SetRotation(FQuat(FVector::ForwardVector, Excess) * Hip.GetRotation());
+			FVector Position = Hip.GetLocation();
+			Position.Y = FMath::Lerp(Position.Y, -4., MoveWeight * .75);
+			Position.Z = FMath::Lerp(Position.Z, 96., MoveWeight * .6);
+			Hip.SetLocation(Position);
+			OutPose.Pose[IdxPelvis] = Hip.GetRelativeTransform(Mixed.GetComponentSpaceTransform(OutPose.Pose.GetParentBoneIndex(IdxPelvis)));
+		}
+	}
+	return true;
+}
+
+void FZeroStrafeLilyAnimInstanceProxy::EvaluateCurrentBasePose(FPoseContext& OutPose)
+{
+	if (!EvaluateGaspRetargetedPose(CurrentState, OutPose))
+	{
+		EvaluateBaseStatePose(CurrentState, OutPose);
+	}
+}
+
 const UAnimSequence* FZeroStrafeLilyAnimInstanceProxy::SelectUpperBodyAction(float& OutTime, float& OutAlpha) const
 {
 	if (bIsDead || bIsRolling)
@@ -887,8 +1082,6 @@ const UAnimSequence* FZeroStrafeLilyAnimInstanceProxy::SelectUpperBodyAction(flo
 
 void FZeroStrafeLilyAnimInstanceProxy::ApplyUpperBodyOverlay(FPoseContext& Output) const
 {
-	// 重要：Lily_MM_Rifle_Fire 与 Lily_MM_HitReact_Front_Med_01 是 Additive 增量动画（未变化缩放增量为 0），
-	// 必须走 FAnimationRuntime::AccumulateAdditivePose，禁止直接与基础姿态做 Scale 线性插值，否则上半身会坍缩归零。
 	const FBoneContainer& BoneContainer = Output.Pose.GetBoneContainer();
 	float ActionTime = 0.f;
 	float ActionAlpha = 0.f;
@@ -919,7 +1112,6 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyUpperBodyOverlay(FPoseContext& Outpu
 			}
 			else
 			{
-				// 增量动画不改动骨骼缩放，防止异常缩放分量传递到武器挂点
 				ActionPose[BoneIdx].SetScale3D(FVector::ZeroVector);
 			}
 		}
@@ -954,7 +1146,6 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyProceduralAimAndStance(FPoseContext&
 	FCSPose<FCompactPose> RefCSPose;
 	RefCSPose.InitPose(Output.Pose);
 
-	// 呼吸微动与移动节奏晃动（射击/瞄准时收敛晃动，稳住枪口）
 	const float Stabilize = FMath::Max(AdsStanceAlpha, CombatAimAlpha * 0.65f);
 	const float SwayScale = FMath::Lerp(1.f, 0.28f, Stabilize) * AimPitchWeight;
 	const float BreathPitch = FMath::Sin(BreathClock * 2.15f) * 0.55f * SwayScale;
@@ -963,12 +1154,10 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyProceduralAimAndStance(FPoseContext&
 	const float MoveSwayYaw = FMath::Sin(StrideAngle) * 1.05f * MoveWeight * SwayScale;
 	const float MoveSwayPitch = FMath::Cos(StrideAngle * 2.f) * 0.65f * MoveWeight * SwayScale;
 
-	// 跑动正常持枪时仅叠加轻度俯仰(35%)，进入射击/瞄准时完整叠加 100% 俯仰并转正胸口
 	const float PitchBlend = FMath::Lerp(0.35f, 1.0f, CombatAimAlpha);
 	const float EffAimPitch = SmoothedAimPitch * AimPitchWeight * PitchBlend;
 	const float RecoilSpinePitch = RecoilKickPitchDeg * 0.30f;
 
-	// 计算射击/瞄准时真实枪管方向与准星目标点之间的水平偏航差（直接由枪口指向求解，消除基础动作持枪偏角）
 	float CombatYawDeg = 0.f;
 	if (CombatAimAlpha > KINDA_SMALL_NUMBER && bHasWeaponSocket && bHasAimTargetCS && IdxHandR.IsValid())
 	{
@@ -978,7 +1167,6 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyProceduralAimAndStance(FPoseContext&
 		const FVector InitDesiredDir = AimTargetCS - InitMuzzlePos;
 		if (InitBarrelDir.SizeSquared2D() > 1e-4f && InitDesiredDir.SizeSquared2D() > 100.f)
 		{
-			// 组件空间：+Y 为前方，-X 为右侧，+YawRight 对应向右侧偏转
 			const float CurYaw = FMath::RadiansToDegrees(FMath::Atan2(-InitBarrelDir.X, InitBarrelDir.Y));
 			const float DesYaw = FMath::RadiansToDegrees(FMath::Atan2(-InitDesiredDir.X, InitDesiredDir.Y));
 			const float DeltaYaw = FMath::FindDeltaAngleDegrees(CurYaw, DesYaw);
@@ -986,7 +1174,6 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyProceduralAimAndStance(FPoseContext&
 		}
 	}
 
-	// 1) 躯干与头部链（上半身 -> 上半身2 -> 上半身1 -> 頭）：叠加 Procedural Lean + Aim Pitch + 射击水平转正
 	FQuat SpineAccum = FQuat::Identity;
 	{
 		const FQuat DeltaSpine0 =
@@ -1010,16 +1197,19 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyProceduralAimAndStance(FPoseContext&
 	}
 	{
 		FQuat HeadAccum = SpineAccum;
-		// 头部反补部分躯干偏航并保持直视准星目标，同时叠满俯仰角
-		const FQuat DeltaHead = MakeCSPitchUpQuat(EffAimPitch * 0.25f);
+		FQuat DeltaHead = MakeCSPitchUpQuat(EffAimPitch * 0.25f);
+		if (bGaspPoseActive && IdxHead.IsValid())
+		{
+			// 抵消持枪分层带给头部的侧倾，保留视线俯仰和部分原动作。
+			const FQuat HeadCS = SpineAccum * RefCSPose.GetComponentSpaceTransform(IdxHead).GetRotation();
+			const FQuat LookCS = MakeCSPitchUpQuat(EffAimPitch * .8f) * HeadRestCS;
+			DeltaHead = FQuat::Slerp(DeltaHead, LookCS * HeadCS.Inverse(), .75f);
+		}
 		ApplyCSChainDeltaRotation(Output.Pose, RefCSPose, IdxHead, DeltaHead, HeadAccum);
 	}
 
-	// 2) 右臂与手腕持枪姿态：跑动时维持自然持枪，射击/瞄准时求解枪口到目标点的精确旋转对齐
-	//    全程驱动骨骼而非修改 Rifle 组件相对变换，确保 WeaponSocket 贴合且 RifleRest 断言保持成立。
 	if (AimPitchWeight > KINDA_SMALL_NUMBER && !bIsInspecting && ReloadActionTime < 0.f && IdxHandR.IsValid())
 	{
-		// 重建旋转躯干后的组件空间姿态，以获取最新枪口位置与真实枪管指向
 		FCSPose<FCompactPose> PostSpineCS;
 		PostSpineCS.InitPose(Output.Pose);
 
@@ -1030,7 +1220,6 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyProceduralAimAndStance(FPoseContext&
 			ApplyCSChainDeltaRotation(Output.Pose, PostSpineCS, IdxClavicleR, ClavAds.GetNormalized(), RightArmAccum);
 		}
 
-		// 参考 Lyra / ALS 程序化枪口对准方案：躯干已完成约 74% 水平转正，剩余夹角由大臂(35%) + 手腕(65%)精对齐枪口
 		FQuat UpperAimFix = FQuat::Identity;
 		FQuat HandAimFix = FQuat::Identity;
 		if (CombatAimAlpha > KINDA_SMALL_NUMBER && bHasWeaponSocket && bHasAimTargetCS)
@@ -1072,10 +1261,90 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyProceduralAimAndStance(FPoseContext&
 	}
 }
 
+void FZeroStrafeLilyAnimInstanceProxy::ApplyFootIK(FComponentSpacePoseContext& CSPoseContext) const
+{
+	if (bIsFalling || bIsRolling || bIsDead || (!bFootHitL && !bFootHitR))
+	{
+		return;
+	}
+	const float PelvisDropZ = FMath::Clamp(FMath::Min(SmoothedFootOffsetZL, SmoothedFootOffsetZR), -22.f, 0.f);
+	if (!bGaspPoseActive && FMath::Abs(PelvisDropZ) < 0.25f && FMath::Abs(SmoothedFootOffsetZL) < 0.25f && FMath::Abs(SmoothedFootOffsetZR) < 0.25f)
+	{
+		return;
+	}
+
+	if (IdxPelvis.IsValid() && FMath::Abs(PelvisDropZ) >= 0.25f)
+	{
+		FTransform PelvisCS = CSPoseContext.Pose.GetComponentSpaceTransform(IdxPelvis);
+		PelvisCS.AddToTranslation(FVector(0.f, 0.f, PelvisDropZ));
+		TArray<FBoneTransform> PelvisTransforms;
+		PelvisTransforms.Emplace(IdxPelvis, PelvisCS);
+		CSPoseContext.Pose.LocalBlendCSBoneTransforms(PelvisTransforms, 1.0f);
+	}
+
+	auto SolveLeg = [&](FCompactPoseBoneIndex ThighIdx, FCompactPoseBoneIndex CalfIdx, FCompactPoseBoneIndex FootIdx, float OffsetZ, const FVector& NormalCS)
+	{
+		if (!ThighIdx.IsValid() || !CalfIdx.IsValid() || !FootIdx.IsValid())
+		{
+			return;
+		}
+		FTransform Thigh = CSPoseContext.Pose.GetComponentSpaceTransform(ThighIdx);
+		FTransform Calf = CSPoseContext.Pose.GetComponentSpaceTransform(CalfIdx);
+		FTransform Foot = CSPoseContext.Pose.GetComponentSpaceTransform(FootIdx);
+		FVector TargetLoc = Foot.GetLocation() + FVector(0.f, 0.f, OffsetZ - PelvisDropZ);
+
+		// 限制拉伸在腿长 98% 以内
+		const float UpperLen = (Calf.GetLocation() - Thigh.GetLocation()).Size();
+		const float LowerLen = (Foot.GetLocation() - Calf.GetLocation()).Size();
+		const float MaxReach = FMath::Max(1.f, (UpperLen + LowerLen) * 0.98f);
+		if (bGaspPoseActive && CurrentState == ELilyLocomotionState::Grounded)
+		{
+			// 将长腿源骨架的摆脚高度压缩到持枪步态，保留离地相位和坡面高度。
+			const double Floor = 10. + OffsetZ;
+			TargetLoc.Z = Floor + 13. * FMath::Tanh(FMath::Max(0., TargetLoc.Z - Floor) / 30.);
+			const FVector Stride = (TargetLoc - Thigh.GetLocation()).GetClampedToMaxSize2D(MaxReach * .46f);
+			TargetLoc = Thigh.GetLocation() + Stride;
+		}
+		const FVector ToTarget = TargetLoc - Thigh.GetLocation();
+		const float Dist = ToTarget.Size();
+		if (Dist > MaxReach && Dist > KINDA_SMALL_NUMBER)
+		{
+			TargetLoc = Thigh.GetLocation() + (ToTarget / Dist) * MaxReach;
+		}
+
+		// 膝盖引导朝向角色前方（组件空间 +Y）
+		const FVector JointTarget = (Thigh.GetLocation() + TargetLoc) * .5 + FVector(0.f, UpperLen, 0.f);
+		AnimationCore::SolveTwoBoneIK(Thigh, Calf, Foot, JointTarget, TargetLoc, false, 1.0f, 1.0f);
+
+		// 柔和对齐坡面法线（限幅 <= 25°）
+		const FQuat SlopeRot = FQuat::FindBetweenNormals(FVector::UpVector, NormalCS);
+		FVector Axis = FVector::UpVector;
+		float AngleRad = 0.f;
+		SlopeRot.ToAxisAndAngle(Axis, AngleRad);
+		const float ClampedRad = FMath::Min(AngleRad, FMath::DegreesToRadians(25.f));
+		if (ClampedRad > 1e-4f)
+		{
+			Foot.SetRotation((FQuat(Axis, ClampedRad) * Foot.GetRotation()).GetNormalized());
+		}
+
+		TArray<FBoneTransform> LegTransforms;
+		LegTransforms.Reserve(3);
+		LegTransforms.Emplace(ThighIdx, Thigh);
+		LegTransforms.Emplace(CalfIdx, Calf);
+		LegTransforms.Emplace(FootIdx, Foot);
+		LegTransforms.Sort(FCompareBoneTransformIndex());
+		CSPoseContext.Pose.LocalBlendCSBoneTransforms(LegTransforms, 1.0f);
+	};
+
+	SolveLeg(IdxThighL, IdxCalfL, IdxFootL, SmoothedFootOffsetZL, SmoothedFootNormalCSL);
+	SolveLeg(IdxThighR, IdxCalfR, IdxFootR, SmoothedFootOffsetZR, SmoothedFootNormalCSR);
+}
+
 void FZeroStrafeLilyAnimInstanceProxy::ApplyArmIKAndPhysics(FPoseContext& Output)
 {
 	const FBoneContainer& BoneContainer = Output.Pose.GetBoneContainer();
 	const USkeleton* SkelAsset = BoneContainer.GetSkeletonAsset();
+	const bool bDoFootIK = !bIsFalling && !bIsRolling && !bIsDead && (bFootHitL || bFootHitR);
 	const bool bDoRecoilIK = (RecoilKickBackCm > 0.02f) && !bIsDead && !bIsRolling && !bIsInspecting && ReloadActionTime < 0.f
 		&& IdxUpperArmR.IsValid() && IdxLowerArmR.IsValid() && IdxHandR.IsValid();
 	const bool bDoLeftHandIK = (LeftHandIKAlpha > 0.01f) && bHasWeaponSocket
@@ -1083,7 +1352,7 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyArmIKAndPhysics(FPoseContext& Output
 	const bool bEvalHair = bHairPhysicsReady && HairPhysicsNode.IsValidToEvaluate(SkelAsset, BoneContainer);
 	const bool bEvalSkirt = bSkirtPhysicsReady && SkirtPhysicsNode.IsValidToEvaluate(SkelAsset, BoneContainer);
 
-	if (!bDoRecoilIK && !bDoLeftHandIK && !bEvalHair && !bEvalSkirt)
+	if (!bDoFootIK && !bDoRecoilIK && !bDoLeftHandIK && !bEvalHair && !bEvalSkirt)
 	{
 		return;
 	}
@@ -1091,7 +1360,13 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyArmIKAndPhysics(FPoseContext& Output
 	FComponentSpacePoseContext CSPoseContext(this);
 	CSPoseContext.Pose.InitPose(Output.Pose);
 
-	// 1) 开火右臂短促后坐回退（1.5–2.5 cm 沿枪管反方向拉回，经 Two-Bone IK 自然屈肘）
+	// 1) 地面射线 Foot IK（腰部下沉 + 双腿贴地与坡面微倾）
+	if (bDoFootIK)
+	{
+		ApplyFootIK(CSPoseContext);
+	}
+
+	// 2) 开火右臂短促后坐回退
 	if (bDoRecoilIK)
 	{
 		FTransform UpperR = CSPoseContext.Pose.GetComponentSpaceTransform(IdxUpperArmR);
@@ -1113,7 +1388,7 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyArmIKAndPhysics(FPoseContext& Output
 		CSPoseContext.Pose.LocalBlendCSBoneTransforms(RightTransforms, 1.0f);
 	}
 
-	// 2) 左手护木 Two-Bone IK（自动跟随 Aim Pitch、呼吸、ADS 与后坐后的最新右手/步枪位置）
+	// 3) 左手护木 Two-Bone IK
 	if (bDoLeftHandIK)
 	{
 		const FTransform HandRCS = CSPoseContext.Pose.GetComponentSpaceTransform(IdxHandR);
@@ -1124,7 +1399,6 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyArmIKAndPhysics(FPoseContext& Output
 		FTransform LowerL = CSPoseContext.Pose.GetComponentSpaceTransform(IdxLowerArmL);
 		FTransform HandL = CSPoseContext.Pose.GetComponentSpaceTransform(IdxHandL);
 
-		// 限幅在左臂有效伸展长度 96% 以内，避免过度拉直或穿模跳变
 		const float UpperLen = (LowerL.GetLocation() - UpperL.GetLocation()).Size();
 		const float LowerLen = (HandL.GetLocation() - LowerL.GetLocation()).Size();
 		const float MaxReach = FMath::Max(1.f, (UpperLen + LowerLen) * 0.96f);
@@ -1135,7 +1409,6 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyArmIKAndPhysics(FPoseContext& Output
 			ForegripCS = UpperL.GetLocation() + (ToTarget / TargetDist) * MaxReach;
 		}
 
-		// 肘部引导点略偏下方与左侧（+X 为角色左侧），保持自然托枪屈肘姿态
 		const FVector JointTargetL = LowerL.GetLocation() + FVector(10.f, -4.f, -18.f);
 		AnimationCore::SolveTwoBoneIK(UpperL, LowerL, HandL, JointTargetL, ForegripCS, false, 1.0f, 1.0f);
 
@@ -1148,7 +1421,7 @@ void FZeroStrafeLilyAnimInstanceProxy::ApplyArmIKAndPhysics(FPoseContext& Output
 		CSPoseContext.Pose.LocalBlendCSBoneTransforms(LeftTransforms, LeftHandIKAlpha);
 	}
 
-	// 3) KawaiiPhysics 头发与裙摆模拟（在所有上身与手臂调整之后执行，物理跟随最新姿态）
+	// 4) KawaiiPhysics 头发与裙摆模拟
 	if (bEvalHair)
 	{
 		TArray<FBoneTransform> HairTransforms;
@@ -1181,37 +1454,9 @@ bool FZeroStrafeLilyAnimInstanceProxy::Evaluate(FPoseContext& Output)
 		return true;
 	}
 
-	const int32 NumBones = Output.Pose.GetNumBones();
-	if (CurrentState != PrevEvaluatedState)
-	{
-		if (LastEvaluatedBasePose.Num() == NumBones)
-		{
-			CrossfadeFromPose = LastEvaluatedBasePose;
-			StateBlendDuration = ResolveStateBlendDuration(PrevEvaluatedState, CurrentState);
-			StateBlendElapsed = 0.f;
-		}
-		else
-		{
-			StateBlendElapsed = StateBlendDuration;
-		}
-		PrevEvaluatedState = CurrentState;
-	}
-
-	EvaluateBaseStatePose(CurrentState, Output);
-
-	if (StateBlendElapsed < StateBlendDuration && CrossfadeFromPose.Num() == NumBones)
-	{
-		StateBlendElapsed = FMath::Min(StateBlendElapsed + LastDeltaSeconds, StateBlendDuration);
-		const float BlendAlpha = FMath::SmoothStep(0.f, 1.f, StateBlendElapsed / FMath::Max(KINDA_SMALL_NUMBER, StateBlendDuration));
-		BlendFromTransformArray(Output.Pose, CrossfadeFromPose, BlendAlpha);
-	}
-
-	// 捕获本帧平滑后的基础姿态，供下次状态切换无缝 Crossfade
-	LastEvaluatedBasePose.SetNumUninitialized(NumBones);
-	for (int32 i = 0; i < NumBones; ++i)
-	{
-		LastEvaluatedBasePose[i] = Output.Pose[FCompactPoseBoneIndex(i)];
-	}
+	// 评估基础姿态并应用速度连续五次多项式惯性混合
+	EvaluateCurrentBasePose(Output);
+	BaseInertializer.Apply(Output.Pose, LastDeltaSeconds);
 
 	ApplyUpperBodyOverlay(Output);
 	ApplyProceduralAimAndStance(Output);
@@ -1264,6 +1509,16 @@ void UZeroStrafeLilyAnimInstance::DestroyAnimInstanceProxy(FAnimInstanceProxy* I
 
 void UZeroStrafeLilyAnimInstance::LoadDefaultAnimAssets()
 {
+	if (!RetargeterUEFNToLily)
+	{
+		RetargeterUEFNToLily = Cast<UIKRetargeter>(
+			FSoftObjectPath(TEXT("/Game/ZeroStrafe/GASP/RTG_UEFNToLily.RTG_UEFNToLily")).TryLoad());
+	}
+	if (!DriverSourceMesh)
+	{
+		DriverSourceMesh = Cast<USkeletalMesh>(
+			FSoftObjectPath(TEXT("/Game/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin.SKM_UEFN_Mannequin")).TryLoad());
+	}
 	if (!AnimIdleADS)     AnimIdleADS     = LoadLilyAnim(TEXT("/Game/ZeroStrafe/Characters/Lily/Anims/Lily_MF_Rifle_Idle_ADS.Lily_MF_Rifle_Idle_ADS"));
 	if (!AnimJogFwd)      AnimJogFwd      = LoadLilyAnim(TEXT("/Game/ZeroStrafe/Characters/Lily/Anims/Lily_MF_Rifle_Jog_Fwd.Lily_MF_Rifle_Jog_Fwd"));
 	if (!AnimJogBwd)      AnimJogBwd      = LoadLilyAnim(TEXT("/Game/ZeroStrafe/Characters/Lily/Anims/Lily_MF_Rifle_Jog_Bwd.Lily_MF_Rifle_Jog_Bwd"));
@@ -1392,11 +1647,9 @@ bool UZeroStrafeLilyAnimInstance::EnsureWeaponSocketFromAnim(
 		}
 	}
 
-	// 目标插槽在组件空间下：+X 对准枪口方向，+Z 尽量竖直向上
 	const FQuat TargetRotCS = FRotationMatrix::MakeFromXZ(MuzzleDirCS, FVector::UpVector).ToQuat();
 	const FQuat RelativeQuat = (RightCS.GetRotation().Inverse() * TargetRotCS).GetNormalized();
 
-	// 将插槽原点向右手掌心方向微调，使步枪握把贴合手掌
 	FVector RelativeLoc = FVector::ZeroVector;
 	int32 PalmIdx = RefSkel.FindBoneIndex(PalmHintBone);
 	if (PalmIdx == INDEX_NONE)

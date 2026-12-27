@@ -31,6 +31,17 @@ protected:
 private:
 	class ATargetPoint* Nearby() const;
 	void StartFight(FName Zone, bool bBosses);
+	void UpdatePatrols();
+	struct FPatrol
+	{
+		FTransform Center;
+		TArray<TWeakObjectPtr<AZeroStrafeEnemyBase>> Members;
+		float ReadyAt = 0;
+	};
+	TArray<FPatrol> Patrols;
+	float NextPatrolCheck = 0;
+	float TrialEnd = 0;
+	TArray<TWeakObjectPtr<AZeroStrafeEnemyBase>> TrialEnemies;
 	TArray<TWeakObjectPtr<class ATargetPoint>> Nodes;
 	TMap<FName, FVector> Exits;
 	TMap<FName, TArray<FTransform>> Spawns;

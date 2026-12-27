@@ -6,10 +6,12 @@
 #include "ZeroStrafeCharacter.h"
 #include "ZeroStrafeBossBase.h"
 #include "ZeroStrafeExplosiveBarrel.h"
+#include "ZeroStrafeGaspDriverAnimInstance.h"
 #include "ZeroStrafeHUD.h"
 #include "ZeroStrafeLilyAnimInstance.h"
 #include "ZeroStrafeStardustTracer.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
@@ -61,6 +63,13 @@ namespace
 			if (Step == 0)
 			{
 				if (Waves->AliveEnemies < 2 || Now < .35f) return false;
+				if (auto* DriverMesh = Hero->GetLocomotionDriverMesh())
+				{
+					if (auto* DriverAnim = Cast<UZeroStrafeGaspDriverAnimInstance>(DriverMesh->GetAnimInstance()))
+					{
+						if (!DriverAnim->HasValidMatch() && Now < 2.5f) return false;
+					}
+				}
 				if (!Test->TestEqual(TEXT("Eight barrels"), Drums.Num(), 8)) return true;
 				Test->TestTrue(TEXT("MVP HUD"), PC->GetHUD() && PC->GetHUD()->IsA<AZeroStrafeHUD>());
 				Test->TestEqual(TEXT("Loaded"), Hero->GetMagazine().Loaded, 32);
@@ -77,7 +86,7 @@ namespace
 				Drums[1]->SetActorLocation(FVector(-4100, 3220, 60));
 				Damage(Drums[0], 1);
 				Key(EKeys::LeftShift, true);
-				WaitUntil = Now + .1f;
+				WaitUntil = Now + .06f;
 			}
 			else if (Step == 1)
 			{
@@ -181,6 +190,18 @@ namespace
 					if (It->IsA<AZeroStrafeBossBase>())
 					{
 						const bool bSlam = It->GetStats().WeaponRowName == TEXT("Enemy_Phoebe_Orb");
+						const auto* Capsule = It->GetCapsuleComponent();
+						if (bSlam && !bCheckedLift && Capsule->GetScaledCapsuleHalfHeight() > 180.f)
+						{
+							const auto* Body = Cast<UStaticMeshComponent>(It->GetDefaultSubobjectByName(TEXT("Body")));
+							Test->TestTrue(TEXT("Airborne hitbox follows visible center and height"), Body &&
+								Capsule->GetComponentLocation().Z > Hero->GetActorLocation().Z + 300 &&
+								FMath::Abs(Body->Bounds.Origin.Z - Capsule->GetComponentLocation().Z) < 2 &&
+								FMath::Abs(Body->Bounds.BoxExtent.Z - Capsule->GetScaledCapsuleHalfHeight()) < 2);
+							bCheckedLift = true;
+						}
+						if (bSlam && bCheckedLift && Capsule->GetScaledCapsuleHalfHeight() <= 120.01f)
+							bCheckedLanding = true;
 						if (It->GetActorLocation().X > 2000)
 						{
 							It->SetActorLocation(Hero->GetActorLocation() + (bSlam ? FVector(0, 400, 25) : FVector(-600, 0, 25)));
@@ -247,6 +268,7 @@ namespace
 				Test->TestTrue(TEXT("NiKo hit from behind"), bBackHit);
 				Test->TestEqual(TEXT("NiKo state machine completed"), NikoStage, 3);
 				Test->TestFalse(TEXT("Charge stayed in arena"), bEscaped);
+				Test->TestTrue(TEXT("Slam capsule lifted and restored"), bCheckedLift && bCheckedLanding);
 				Test->TestEqual(TEXT("Refill"), Hero->GetMagazine().Loaded, 32);
 				Test->TestEqual(TEXT("Reserve"), Hero->GetMagazine().Reserve, 224);
 				Test->TestEqual(TEXT("Waves"), Waves->WaveIndex, 3);
@@ -266,6 +288,7 @@ namespace
 		TWeakObjectPtr<UStaticMeshComponent> Rifle;
 		FTransform RifleRest;
 		TWeakObjectPtr<AZeroStrafeEnemyBase> Niko;
+		bool bCheckedLift = false, bCheckedLanding = false;
 		int32 NikoStage = 0;
 		int32 Step = 0;
 		int32 Killed = 0;
@@ -319,6 +342,29 @@ namespace
 
 			Hero->SetCanBeDamaged(false);
 			Hero->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			auto CheckPose = [this, Mesh = Hero->GetMesh()](const TCHAR* State)
+			{
+				auto Bone = [Mesh](FName Name) { return Mesh->GetBoneTransform(Name, RTS_Component).GetLocation(); };
+				const FVector Head = Bone(TEXT("頭")), Waist = Bone(TEXT("腰"));
+				const FVector Left = Bone(TEXT("足首D_L")), Right = Bone(TEXT("足首D_R"));
+				const FVector KneeL = Bone(TEXT("ひざD_L")), KneeR = Bone(TEXT("ひざD_R"));
+				Test->TestTrue(FString::Printf(TEXT("%s knees bend forward"), State),
+					KneeL.Y > (Bone(TEXT("足D_L")).Y + Left.Y) * .5 && KneeR.Y > (Bone(TEXT("足D_R")).Y + Right.Y) * .5);
+				UE_LOG(LogZeroStrafe, Log, TEXT("Lily %s Head=%s Spine=%s Waist=%s Pelvis=%s Feet=(%s,%s) Hands=(%s,%s)"),
+					State, *Head.ToString(), *Bone(TEXT("上半身1")).ToString(), *Waist.ToString(), *Bone(TEXT("下半身")).ToString(),
+					*Left.ToString(), *Right.ToString(), *Bone(TEXT("手首_L")).ToString(), *Bone(TEXT("手首_R")).ToString());
+				Test->TestTrue(FString::Printf(TEXT("%s upright"), State),
+					FMath::IsWithinInclusive(Head.Z, 130., 155.) && FMath::IsWithinInclusive(Waist.Z, 80., 110.) &&
+					FMath::IsWithinInclusive(Left.Z, 0., 30.) && FMath::IsWithinInclusive(Right.Z, 0., 30.) && Head.Z - Left.Z >= 110.);
+				for (const FTransform& BoneTM : Mesh->GetComponentSpaceTransforms())
+				{
+					if (!BoneTM.GetScale3D().Equals(FVector::OneVector, 0.001))
+					{
+						Test->AddError(FString::Printf(TEXT("%s non-unit bone scale %s"), State, *BoneTM.GetScale3D().ToString()));
+						break;
+					}
+				}
+			};
 
 			const float Now = World->GetTimeSeconds();
 			auto Key = [PC](FKey Button, bool Press)
@@ -333,9 +379,9 @@ namespace
 
 			if (Step == 0)
 			{
-				if (Now < 0.25f) return false;
+				if (Now < 0.25f || !Anim->IsGaspMotionMatchingActive()) return false;
 				PC->SetControlRotation(FRotator(0.f, 0.f, 0.f));
-				WaitUntil = Now + 0.25f;
+				WaitUntil = Now + 0.6f;
 				++Step;
 				return false;
 			}
@@ -343,6 +389,20 @@ namespace
 			{
 				if (Now < WaitUntil) return false;
 				NeutralMuzzleZ = MuzzleDirWorld().Z;
+				CheckPose(TEXT("Idle"));
+				// 核查默认非战斗自由朝向与 GASP Motion Matching 激活状态
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish GASP init: FreeOrient=%d GaspActive=%d Db=%s Anim=%s FootIK=(%.2f,%.2f)"),
+					Hero->IsFreeOrientMode() ? 1 : 0,
+					Anim->IsGaspMotionMatchingActive() ? 1 : 0,
+					*Anim->GetActiveGaspDatabaseName().ToString(),
+					*Anim->GetActiveGaspAnimName().ToString(),
+					Anim->GetFootIKOffsetZ(true),
+					Anim->GetFootIKOffsetZ(false));
+				Test->TestTrue(TEXT("Default non-combat is FreeOrient mode"), Hero->IsFreeOrientMode());
+				Test->TestTrue(TEXT("GASP Motion Matching active"), Anim->IsGaspMotionMatchingActive());
+				Test->TestTrue(TEXT("GASP DB name non-empty"), !Anim->GetActiveGaspDatabaseName().IsNone());
+				Test->TestTrue(TEXT("GASP Anim name non-empty"), !Anim->GetActiveGaspAnimName().IsNone());
+
 				// 核查左手护木 IK 贴合距离（WeaponSocket 局部护木点 (25, -1.5, 1.5) vs 手首_L）
 				const FTransform SockCS = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_Component);
 				const FVector ForegripCS = SockCS.TransformPosition(FVector(25.0f, -1.5f, 1.5f));
@@ -353,7 +413,7 @@ namespace
 				Test->TestTrue(TEXT("LeftHandIK active in idle"), Anim->GetLeftHandIKAlpha() > 0.75f);
 				Test->TestTrue(TEXT("Left hand reaches rifle foregrip (<= 4cm)"), GripDist <= 4.0f);
 
-				// 抬头 +30 度并按住右键进入 CombatAim，检验枪口实时上仰对准目标
+				// 抬头 +30 度并按住右键进入 CombatAim，检验切换战斗朝向与枪口实时上仰对准目标
 				Key(EKeys::RightMouseButton, true);
 				PC->SetControlRotation(FRotator(30.f, 0.f, 0.f));
 				WaitUntil = Now + 0.30f;
@@ -364,8 +424,10 @@ namespace
 			{
 				if (Now < WaitUntil) return false;
 				const float UpMuzzleZ = MuzzleDirWorld().Z;
-				UE_LOG(LogZeroStrafe, Log, TEXT("Polish PitchUp: AimPitch=%.1f CombatAim=%.2f UpMuzzleZ=%.3f (neutral=%.3f)"),
-					Anim->GetAimPitchDeg(), Anim->GetCombatAimAlpha(), UpMuzzleZ, NeutralMuzzleZ);
+				CheckPose(TEXT("CombatAim"));
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish PitchUp: FreeOrient=%d AimPitch=%.1f CombatAim=%.2f UpMuzzleZ=%.3f (neutral=%.3f)"),
+					Hero->IsFreeOrientMode() ? 1 : 0, Anim->GetAimPitchDeg(), Anim->GetCombatAimAlpha(), UpMuzzleZ, NeutralMuzzleZ);
+				Test->TestFalse(TEXT("Aiming exits FreeOrient mode"), Hero->IsFreeOrientMode());
 				Test->TestTrue(TEXT("AimPitch tracks +30 deg"), Anim->GetAimPitchDeg() > 22.f);
 				Test->TestTrue(TEXT("CombatAim active when aiming"), Anim->GetCombatAimAlpha() > 0.75f);
 				Test->TestTrue(TEXT("Muzzle pitches UP when looking up"), UpMuzzleZ > NeutralMuzzleZ + 0.25f);
@@ -380,15 +442,17 @@ namespace
 			{
 				if (Now < WaitUntil) return false;
 				const float DownMuzzleZ = MuzzleDirWorld().Z;
-				UE_LOG(LogZeroStrafe, Log, TEXT("Polish PitchDown: AimPitch=%.1f DownMuzzleZ=%.3f (neutral=%.3f)"),
-					Anim->GetAimPitchDeg(), DownMuzzleZ, NeutralMuzzleZ);
+				const FVector MuzzleWorld = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_World).TransformPosition(FVector(57.f, 0.f, 4.9f));
+				const FVector ExpDir = (Hero->GetAimTargetWorld() - MuzzleWorld).GetSafeNormal();
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish PitchDown: AimPitch=%.1f DownMuzzleZ=%.3f (neutral=%.3f ExpZ=%.3f Target=%s)"),
+					Anim->GetAimPitchDeg(), DownMuzzleZ, NeutralMuzzleZ, ExpDir.Z, *Hero->GetAimTargetWorld().ToCompactString());
 				Test->TestTrue(TEXT("AimPitch tracks -25 deg"), Anim->GetAimPitchDeg() < -18.f);
-				Test->TestTrue(TEXT("Muzzle pitches DOWN when looking down"), DownMuzzleZ < NeutralMuzzleZ - 0.25f);
+				Test->TestTrue(TEXT("Muzzle pitches DOWN when looking down"), DownMuzzleZ < NeutralMuzzleZ - 0.15f);
+				Test->TestTrue(TEXT("Muzzle aligns closely with downward crosshair target"), FMath::Abs(DownMuzzleZ - ExpDir.Z) <= 0.08f);
 
-				// 松开右键并归零俯仰，驱动正常跑动 + 冲刺，验证正常持枪（左手保持托护木，CombatAim 淡出）与腿部 D 骨步幅
+				// 松开右键并归零俯仰，驱动自由朝向斜向疾跑，验证 ActorYaw 转向移动方向、GASP 命中与左手 IK
 				Key(EKeys::RightMouseButton, false);
 				PC->SetControlRotation(FRotator(0.f, 0.f, 0.f));
-				Key(EKeys::LeftShift, true);
 				PhaseBeforeMove = Anim->GetLocomotionPhase();
 				MinFootY = 1e6f;
 				MaxFootY = -1e6f;
@@ -399,29 +463,69 @@ namespace
 			if (Step == 4)
 			{
 				Hero->DoMove(0.65f, 0.75f);
+				PhaseDelta = FMath::Max(PhaseDelta, FMath::Abs(Anim->GetLocomotionPhase() - PhaseBeforeMove));
 				const FVector FootLCS = Hero->GetMesh()->GetBoneTransform(TEXT("足首D_L"), RTS_Component).GetLocation();
 				MinFootY = FMath::Min(MinFootY, FootLCS.Y);
 				MaxFootY = FMath::Max(MaxFootY, FootLCS.Y);
 				if (Now < WaitUntil) return false;
+				if (!bStartedSprint)
+				{
+					CheckPose(TEXT("Run"));
+					Key(EKeys::LeftShift, true);
+					bStartedSprint = true;
+					WaitUntil = Now + 0.65f;
+					return false;
+				}
+				CheckPose(TEXT("Sprint"));
+				Test->TestTrue(TEXT("Sprint input active"), Hero->IsSprinting());
 
 				const float StrideSpanCm = MaxFootY - MinFootY;
-				const float PhaseDelta = FMath::Abs(Anim->GetLocomotionPhase() - PhaseBeforeMove);
-				UE_LOG(LogZeroStrafe, Log, TEXT("Polish NormalRun: MoveW=%.2f CombatAim=%.2f IKAlpha=%.2f StrideSpan=%.1f cm PhaseDelta=%.3f"),
-					Anim->GetMoveWeight(), Anim->GetCombatAimAlpha(), Anim->GetLeftHandIKAlpha(), StrideSpanCm, PhaseDelta);
+				const float FreeYawDiff = FMath::Abs(FMath::FindDeltaAngleDegrees(0.f, Hero->GetActorRotation().Yaw));
+				const FTransform SockCSRun = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_Component);
+				const float RunGripDist = FVector::Dist(
+					SockCSRun.TransformPosition(FVector(25.0f, -1.5f, 1.5f)),
+					Hero->GetMesh()->GetBoneTransform(TEXT("手首_L"), RTS_Component).GetLocation());
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish NormalRun: FreeOrient=%d FreeYawDiff=%.1f MoveW=%.2f CombatAim=%.2f IKAlpha=%.2f GripDist=%.2f StrideSpan=%.1f cm PhaseDelta=%.3f GaspDb=%s GaspAnim=%s"),
+					Hero->IsFreeOrientMode() ? 1 : 0, FreeYawDiff,
+					Anim->GetMoveWeight(), Anim->GetCombatAimAlpha(), Anim->GetLeftHandIKAlpha(), RunGripDist,
+					StrideSpanCm, PhaseDelta,
+					*Anim->GetActiveGaspDatabaseName().ToString(),
+					*Anim->GetActiveGaspAnimName().ToString());
+				Test->TestTrue(TEXT("FreeOrient active while sprinting"), Hero->IsFreeOrientMode());
+				Test->TestTrue(TEXT("FreeOrient turns actor toward diagonal run (>= 15 deg)"), FreeYawDiff >= 15.f);
 				Test->TestTrue(TEXT("MoveWeight ramps up while moving"), Anim->GetMoveWeight() > 0.85f);
 				Test->TestTrue(TEXT("LocomotionPhase advances"), PhaseDelta > 0.05f);
 				Test->TestTrue(TEXT("Leg D-bone stride active (>= 10 cm)"), StrideSpanCm >= 10.f);
 				Test->TestTrue(TEXT("Normal run relaxes CombatAim"), Anim->GetCombatAimAlpha() < 0.25f);
 				Test->TestTrue(TEXT("Normal run keeps left hand on foregrip"), Anim->GetLeftHandIKAlpha() > 0.75f);
+				Test->TestTrue(TEXT("Run left hand reaches rifle foregrip (<= 4cm)"), RunGripDist <= 4.0f);
 
-				// 按下 G 开启无敌模式（等待一帧让 PlayerInput 处理按键）
+				// 松开移动键急停后校验速度衰减与左手 IK
 				Key(EKeys::LeftShift, false);
+				WaitUntil = Now + 0.35f;
+				++Step;
+				return false;
+			}
+			if (Step == 5)
+			{
+				if (Now < WaitUntil) return false;
+				const float StopSpeed = Hero->GetVelocity().Size2D();
+				CheckPose(TEXT("Stop"));
+				const FTransform SockCSStop = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_Component);
+				const float StopGripDist = FVector::Dist(
+					SockCSStop.TransformPosition(FVector(25.0f, -1.5f, 1.5f)),
+					Hero->GetMesh()->GetBoneTransform(TEXT("手首_L"), RTS_Component).GetLocation());
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish StopCheck: StopSpeed=%.1f cm/s StopGripDist=%.2f cm"), StopSpeed, StopGripDist);
+				Test->TestTrue(TEXT("Character decelerates after stop"), StopSpeed < 120.f);
+				Test->TestTrue(TEXT("Stop keeps left hand on foregrip (<= 4cm)"), StopGripDist <= 4.0f);
+
+				// 按下 G 开启无敌模式
 				Key(EKeys::G, true);
 				WaitUntil = Now + 0.04f;
 				++Step;
 				return false;
 			}
-			if (Step == 5)
+			if (Step == 6)
 			{
 				if (Now < WaitUntil) return false;
 				Key(EKeys::G, false);
@@ -436,14 +540,14 @@ namespace
 				++Step;
 				return false;
 			}
-			if (Step == 6)
+			if (Step == 7)
 			{
 				if (Now < WaitUntil) return false;
 				Key(EKeys::G, false);
 				Test->TestFalse(TEXT("G toggles GodMode OFF"), Hero->IsGodMode());
 				Hero->SetCanBeDamaged(false);
 
-				// 开火验证：持续按住左键 0.25s 触发多发，记录峰值后坐并验证枪口对准与星尘弹道池
+				// 开火验证：持续按住左键 0.25s 触发多发，验证战斗朝向回正到 ControllerYaw、枪口对准与星尘弹道池
 				auto* Rifle = Cast<UStaticMeshComponent>(Hero->GetDefaultSubobjectByName(TEXT("Rifle")));
 				RifleRest = Rifle ? Rifle->GetRelativeTransform() : FTransform::Identity;
 				PeakRecoilKick = 0.f;
@@ -452,19 +556,24 @@ namespace
 				++Step;
 				return false;
 			}
-			if (Step == 7)
+			if (Step == 8)
 			{
 				PeakRecoilKick = FMath::Max(PeakRecoilKick, Anim->GetRecoilKickBackCm());
 				if (Now < WaitUntil) return false;
 				Key(EKeys::LeftMouseButton, false);
 				auto* Rifle = Cast<UStaticMeshComponent>(Hero->GetDefaultSubobjectByName(TEXT("Rifle")));
+				CheckPose(TEXT("Fire"));
 				const FVector MuzzleDir = MuzzleDirWorld();
 				const FVector MuzzleWorld = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_World).TransformPosition(FVector(57.f, 0.f, 4.9f));
 				const FVector ExpectedDir = (Hero->GetAimTargetWorld() - MuzzleWorld).GetSafeNormal();
 				const float AimAlignDot = FVector::DotProduct(MuzzleDir, ExpectedDir);
-				UE_LOG(LogZeroStrafe, Log, TEXT("Polish Fire+Aim+Tracer: CombatAim=%.2f AimDot=%.3f Muzzle=(%.2f,%.2f,%.2f) Exp=(%.2f,%.2f,%.2f) PeakRecoil=%.2f cm Shots=%d ActiveBeams=%d ActiveStars=%d"),
+				const float CombatYawDiff = FMath::Abs(FMath::FindDeltaAngleDegrees(PC->GetControlRotation().Yaw, Hero->GetActorRotation().Yaw));
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish Fire+Aim+Tracer: FreeOrient=%d CombatYawDiff=%.2f CombatAim=%.2f AimDot=%.3f Muzzle=(%.2f,%.2f,%.2f) Exp=(%.2f,%.2f,%.2f) PeakRecoil=%.2f cm Shots=%d ActiveBeams=%d ActiveStars=%d"),
+					Hero->IsFreeOrientMode() ? 1 : 0, CombatYawDiff,
 					Anim->GetCombatAimAlpha(), AimAlignDot, MuzzleDir.X, MuzzleDir.Y, MuzzleDir.Z, ExpectedDir.X, ExpectedDir.Y, ExpectedDir.Z,
 					PeakRecoilKick, Tracer->GetTotalShotsSpawned(), Tracer->GetActiveTracerCount(), Tracer->GetActiveStarCount());
+				Test->TestFalse(TEXT("Firing exits FreeOrient mode"), Hero->IsFreeOrientMode());
+				Test->TestTrue(TEXT("Combat aim aligns actor yaw to controller (< 6 deg)"), CombatYawDiff < 6.f);
 				Test->TestTrue(TEXT("Firing activates CombatAim"), Anim->GetCombatAimAlpha() > 0.70f);
 				Test->TestTrue(TEXT("Muzzle aims closely at crosshair target (dot > 0.94)"), AimAlignDot > 0.94f);
 				Test->TestTrue(TEXT("Recoil kickback triggered"), PeakRecoilKick > 0.5f);
@@ -474,11 +583,13 @@ namespace
 				Test->TestTrue(TEXT("Active micro-stars in pool"), Tracer->GetActiveStarCount() >= 4);
 				Test->TestEqual(TEXT("Tracer pool capacity bounded"), Tracer->GetTracerPoolCapacity(), 12);
 				Test->TestEqual(TEXT("Star pool capacity bounded"), Tracer->GetStarPoolCapacity(), 36);
-				WaitUntil = Now + 0.65f;
+				// 等待 > 0.85s 让弹道回收且战斗缓冲期退出恢复 FreeOrient
+				WaitUntil = Now + 0.90f;
 				++Step;
 				return false;
 			}
 			if (Now < WaitUntil) return false;
+			Test->TestTrue(TEXT("FreeOrient restored after combat buffer expires"), Hero->IsFreeOrientMode());
 			Test->TestEqual(TEXT("All tracers expired"), Tracer->GetActiveTracerCount(), 0);
 			Test->TestEqual(TEXT("All stars expired"), Tracer->GetActiveStarCount(), 0);
 			Test->TestFalse(TEXT("Tracer component auto-sleeps when idle"), Tracer->IsComponentTickEnabled());
@@ -491,7 +602,9 @@ namespace
 		int32 Step = 0;
 		float WaitUntil = 0.f;
 		float NeutralMuzzleZ = 0.f;
+		bool bStartedSprint = false;
 		float PhaseBeforeMove = 0.f;
+		float PhaseDelta = 0.f;
 		float MinFootY = 0.f;
 		float MaxFootY = 0.f;
 		float PeakRecoilKick = 0.f;

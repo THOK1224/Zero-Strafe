@@ -11,8 +11,10 @@
 #include "ZeroStrafeGameMode.h"
 #include "ZeroStrafeHubManager.h"
 #include "ZeroStrafeEnemyBase.h"
+#include "ZeroStrafeGaspDriverAnimInstance.h"
 #include "ZeroStrafeStardustTracer.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -52,6 +54,14 @@ AZeroStrafeCharacter::AZeroStrafeCharacter()
 	Rifle->SetStaticMesh(Cube.Object);
 	Rifle->SetRelativeScale3D(FVector(.9, .08, .12));
 	StardustTracer = CreateDefaultSubobject<UZeroStrafeStardustTracerComponent>(TEXT("StardustTracer"));
+	LocomotionDriverMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("LocomotionDriverMesh"));
+	LocomotionDriverMesh->SetupAttachment(RootComponent);
+	LocomotionDriverMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LocomotionDriverMesh->SetCastShadow(false);
+	LocomotionDriverMesh->SetHiddenInGame(true);
+	LocomotionDriverMesh->SetVisibility(false);
+	LocomotionDriverMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	LocomotionDriverMesh->SetComponentTickEnabled(false);
 	CancelInspection();
 }
 
@@ -83,8 +93,91 @@ void AZeroStrafeCharacter::BeginPlay()
 	Magazine = {Weapon.MagazineSize, Weapon.MaxReserveAmmo};
 	CameraBoom->TargetArmLength = Weapon.SpringArmLengthDefault;
 	FollowCamera->SetFieldOfView(Weapon.DefaultFOV);
-	GetCharacterMovement()->bOrientRotationToMovement = false;
-	bUseControllerRotationYaw = true;
+	// 默认非战斗自由朝向跑动，进入开镜/开火态时平滑切回越肩瞄准朝向
+	bFreeOrientActive = true;
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+	bUseControllerRotationYaw = false;
+	InitLocomotionDriver();
+}
+
+void AZeroStrafeCharacter::InitLocomotionDriver()
+{
+	if (!LocomotionDriverMesh)
+	{
+		return;
+	}
+	USkeletalMesh* UefnMesh = Cast<USkeletalMesh>(
+		FSoftObjectPath(TEXT("/Game/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin.SKM_UEFN_Mannequin")).TryLoad());
+	if (!UefnMesh)
+	{
+		LocomotionDriverMesh->SetComponentTickEnabled(false);
+		return;
+	}
+	if (GetMesh())
+	{
+		LocomotionDriverMesh->SetRelativeLocationAndRotation(GetMesh()->GetRelativeLocation(), GetMesh()->GetRelativeRotation());
+	}
+	LocomotionDriverMesh->SetSkeletalMeshAsset(UefnMesh);
+	LocomotionDriverMesh->SetAnimInstanceClass(UZeroStrafeGaspDriverAnimInstance::StaticClass());
+	LocomotionDriverMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	LocomotionDriverMesh->SetComponentTickEnabled(true);
+	if (GetMesh())
+	{
+		GetMesh()->AddTickPrerequisiteComponent(LocomotionDriverMesh);
+	}
+	UE_LOG(LogZeroStrafe, Log, TEXT("LocomotionDriverMesh initialized with SKM_UEFN_Mannequin + GaspDriverAnimInstance"));
+}
+
+void AZeroStrafeCharacter::UpdateCharacterOrientation(float DeltaSeconds)
+{
+	UCharacterMovementComponent* MoveComp = GetCharacterMovement();
+	if (!MoveComp)
+	{
+		return;
+	}
+	if (bRolling)
+	{
+		bFreeOrientActive = false;
+		MoveComp->bOrientRotationToMovement = false;
+		bUseControllerRotationYaw = false;
+		if (!RollDirection.IsNearlyZero())
+		{
+			const FRotator RollRot(0.f, RollDirection.Rotation().Yaw, 0.f);
+			SetActorRotation(FMath::RInterpTo(GetActorRotation(), RollRot, DeltaSeconds, 18.f));
+		}
+		return;
+	}
+	if (IsCombatAimActive())
+	{
+		bFreeOrientActive = false;
+		MoveComp->bOrientRotationToMovement = false;
+		if (Controller)
+		{
+			const float TargetYaw = Controller->GetControlRotation().Yaw;
+			const float CurYaw = GetActorRotation().Yaw;
+			const float YawDiff = FMath::Abs(FMath::FindDeltaAngleDegrees(CurYaw, TargetYaw));
+			if (YawDiff < 1.5f)
+			{
+				bUseControllerRotationYaw = true;
+			}
+			else
+			{
+				bUseControllerRotationYaw = false;
+				const FRotator SmoothRot = FMath::RInterpTo(
+					FRotator(0.f, CurYaw, 0.f),
+					FRotator(0.f, TargetYaw, 0.f),
+					DeltaSeconds,
+					20.f);
+				SetActorRotation(SmoothRot);
+			}
+		}
+		return;
+	}
+
+	bFreeOrientActive = true;
+	bUseControllerRotationYaw = false;
+	MoveComp->bOrientRotationToMovement = true;
 }
 
 void AZeroStrafeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -281,6 +374,7 @@ void AZeroStrafeCharacter::Tick(float DeltaSeconds)
 		else EndRoll();
 	}
 	GetCharacterMovement()->MaxWalkSpeed = bRolling ? 1050.f : ZeroStrafe::WalkingSpeed(bSprinting, bAiming);
+	UpdateCharacterOrientation(DeltaSeconds);
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength,
 		bAiming ? Weapon.SpringArmLengthAim : Weapon.SpringArmLengthDefault, DeltaSeconds, 12.f);
 	FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView,

@@ -115,15 +115,14 @@ def _skyline(m, tall):
 
 def _sign(m):
     m.box((0,0,2), (8,.4,4), None)
-    m.box((0,0,2), (8,.3,4), STEEL, .04, .32)
+    m.box((0,0,2), (7.6,.012,3.6), 6, cut=.18)
     for s in SIDES:
-        m.box((0,s*.16,2), (7.66,.02,3.61), GLASS, cut=.25)
-        for i in range(3):
-            for t in SIDES:
-                m.prism((s*(-2.74+i*1.42), s*.185, 2),
-                        [(s*x,t*z) for x,z in ((0,0),(.67,0),(-.21,1.3),(-.88,1.3))], .03, CYAN)
-        for i in range(7):
-            m.box((s*(1.18+i*.32),s*.185,2), (.13,.03,2.55-i*.28), AMBER)
+        m.box((0,0,2+s*1.9), (8,.4,.2), STEEL, .025)
+        m.box((s*3.9,0,2), (.2,.3,3.6), TRIM, .02)
+        for t in SIDES:
+            m.box((s*3.35,0,2+t*1.755), (1,.28,.09), CYAN, .008)
+            for i in range(4):
+                m.box((s*(3.9-.12*i),0,2+t*1.63), (.065,.38,.13), AMBER)
 
 
 def _terminal(m):
@@ -150,18 +149,18 @@ ASSETS = {
 }
 
 
-def build_kit():
-    """导出全部地标及屏障，并逐件在空场景回读。"""
+def export_set(assets, points, output, filename):
+    """导出一套模块，并逐件在空场景回读。"""
     assert bpy.app.background
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    OUTPUT.mkdir(parents=True, exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
     mats = _materials()
+    mats.append(bpy.data.materials.new("M_Cyber_HoloScreen"))
     # 原件和碰撞留在原点，打开源文件时只展示错开摆放的链接副本。
-    originals = bpy.data.collections.new("Kit B | FBX")
+    originals = bpy.data.collections.new(output.name + " | FBX")
     bpy.context.scene.collection.children.link(originals)
-    points = [(0,0,0),(-21,-4,.4),(24,0,0),(24,0,0),(-17,23,0),(9,24,0),(7,-12,0),(-3,-12,0)]
-    for (key, (builder, _)), pos in zip(ASSETS.items(), points, strict=True):
-        main = _export(key, builder, mats, OUTPUT)
+    for (key, (builder, _)), pos in zip(assets.items(), points, strict=True):
+        main = _export(key, builder, mats, output)
         parts = [o for o in bpy.context.scene.collection.objects if o == main or o.name.startswith("UCX_"+main.name+"_")]
         for obj in parts:
             originals.objects.link(obj)
@@ -175,14 +174,20 @@ def build_kit():
             if area.type == 'VIEW_3D':
                 space = area.spaces.active
                 space.shading.color_type = 'MATERIAL'
-                space.region_3d.view_location = (0,7,24)
-                space.region_3d.view_distance = 95
+                space.region_3d.view_location = (0,7,24) if output == OUTPUT else (0,0,2)
+                space.region_3d.view_distance = 95 if output == OUTPUT else 28
                 space.region_3d.view_rotation = Vector((.45,-1,.55)).to_track_quat('Z','Y')
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT / "cyber_kit_b.blend"))
-    specs = {key: spec for key, (_,spec) in ASSETS.items()}
-    for key in ASSETS:
-        _check(key, OUTPUT, specs)
+    bpy.ops.wm.save_as_mainfile(filepath=str(output / filename))
+    specs = {key: spec for key, (_,spec) in assets.items()}
+    for key in assets:
+        _check(key, output, specs)
+
+
+def build_kit():
+    """导出地标及屏障。"""
+    points = [(0,0,0),(-21,-4,.4),(24,0,0),(24,0,0),(-17,23,0),(9,24,0),(7,-12,0),(-3,-12,0)]
+    export_set(ASSETS, points, OUTPUT, "cyber_kit_b.blend")
     print("RESULT: PASS (Kit B)")
 
 

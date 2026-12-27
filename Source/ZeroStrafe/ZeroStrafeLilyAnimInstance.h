@@ -1,9 +1,9 @@
 /**
  *******************************************************************************
  * @file  ZeroStrafeLilyAnimInstance.h
- * @brief 主角 Lily 原生 C++ 动画实例：8 向双序列归一化相位混合、状态淡入淡出、
- *        步频同步与 Procedural Lean、Aim Pitch 俯仰联动、三态持枪/后坐反馈、
- *        左手护木 Two-Bone IK 与 KawaiiPhysics 头发/裙摆动态物理。
+ * @brief 主角 Lily 原生 C++ 动画实例：GASP Motion Matching 运行时重定向底座 +
+ *        UE5 原生 Inertialization + 上半身持枪分层 + 双腿地面 Foot IK +
+ *        Aim Pitch 俯仰联动 + 射击枪口对准 + 左手护木 Two-Bone IK + KawaiiPhysics。
  *******************************************************************************
  */
 #pragma once
@@ -12,11 +12,16 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "AnimNode_KawaiiPhysics.h"
+#include "Retargeter/IKRetargetProcessor.h"
+#include "ZeroStrafeInertializer.h"
 #include "ZeroStrafeLilyAnimInstance.generated.h"
 
 class AZeroStrafeCharacter;
 class UAnimSequence;
+class UIKRetargeter;
+class USkeletalMesh;
 class USkeleton;
+struct FZeroStrafeLilyAnimInstanceProxy;
 
 enum class ELilyLocomotionState : uint8
 {
@@ -42,6 +47,8 @@ struct FZeroStrafeLilyAnimInstanceProxy : public FAnimInstanceProxy
 	virtual void CacheBones() override;
 	virtual bool Evaluate(FPoseContext& Output) override;
 
+	void EvaluateCurrentBasePose(FPoseContext& OutPose);
+
 	void RequestResetDynamics() { bPendingPhysicsReset = true; }
 	void TriggerFireAction();
 	void TriggerReloadAction();
@@ -56,12 +63,17 @@ struct FZeroStrafeLilyAnimInstanceProxy : public FAnimInstanceProxy
 	float GetCombatAimAlpha() const { return CombatAimAlpha; }
 	float GetAdsStanceAlpha() const { return AdsStanceAlpha; }
 	float GetRecoilKickBackCm() const { return RecoilKickBackCm; }
-	float GetStateBlendAlpha() const { return StateBlendDuration > KINDA_SMALL_NUMBER ? FMath::Clamp(StateBlendElapsed / StateBlendDuration, 0.f, 1.f) : 1.f; }
+	bool IsGaspMotionMatchingActive() const { return bGaspPoseActive; }
+	FName GetActiveGaspDatabaseName() const { return ActiveGaspDbName; }
+	FName GetActiveGaspAnimName() const { return ActiveGaspAnimName; }
+	float GetFootIKOffsetZ(bool bLeft) const { return bLeft ? SmoothedFootOffsetZL : SmoothedFootOffsetZR; }
 
 private:
 	void ConfigurePhysicsNodes(const FBoneContainer& InBoneContainer);
 	void CacheProceduralBones(const FBoneContainer& InBoneContainer);
 	void RebuildUpperBodyMask(const FBoneContainer& InBoneContainer);
+	void UpdateRetargetProcessor(const USkeletalMesh* TargetMesh);
+	void SampleFootGroundTraces(const AZeroStrafeCharacter* OwnerChar, float DeltaSeconds);
 	void EvaluateDirectionalRing(
 		const UAnimSequence* const* Ring,
 		int32 RingCount,
@@ -70,9 +82,11 @@ private:
 		FPoseContext& OutPose) const;
 	void EvaluateGroundedPose(FPoseContext& OutPose) const;
 	void EvaluateBaseStatePose(ELilyLocomotionState State, FPoseContext& OutPose) const;
+	bool EvaluateGaspRetargetedPose(ELilyLocomotionState State, FPoseContext& OutPose);
 	const UAnimSequence* SelectUpperBodyAction(float& OutTime, float& OutAlpha) const;
 	void ApplyUpperBodyOverlay(FPoseContext& Output) const;
 	void ApplyProceduralAimAndStance(FPoseContext& Output) const;
+	void ApplyFootIK(FComponentSpacePoseContext& CSPoseContext) const;
 	void ApplyArmIKAndPhysics(FPoseContext& Output);
 
 	// 游戏线程采样的角色状态快照
@@ -114,11 +128,11 @@ private:
 	bool bIsReloading = false;
 	bool bIsDead = false;
 
-	// 宏状态机与 Crossfade 计时
+	// 五次多项式速度连续惯性混合器（无 AnimBlueprint NodeData 依赖）
+	FZeroStrafePoseInertializer BaseInertializer;
+
 	ELilyLocomotionState CurrentState = ELilyLocomotionState::Grounded;
 	ELilyLocomotionState PrevEvaluatedState = ELilyLocomotionState::Grounded;
-	float StateBlendElapsed = 1.f;
-	float StateBlendDuration = 0.15f;
 	float JumpStartTime = 0.f;
 	float JumpLandTime = 0.f;
 	float FallLoopTime = 0.f;
@@ -129,11 +143,29 @@ private:
 	float ReloadActionTime = -1.f;
 	float HitReactActionTime = -1.f;
 
-	// 仅在 Evaluate 线程读写的姿态快照，用于状态间平滑 Crossfade
-	TArray<FTransform> LastEvaluatedBasePose;
-	TArray<FTransform> CrossfadeFromPose;
+	// GASP 运行时重定向状态
+	FIKRetargetProcessor RetargetProcessor;
+	TArray<TPair<int32, int32>> CompactToTargetBoneIndexMap;
+	TArray<FTransform> DriverPoseCS;
+	const UIKRetargeter* RetargeterAsset = nullptr;
+	const USkeletalMesh* DriverSourceMeshAsset = nullptr;
+	TWeakObjectPtr<const USkeletalMesh> RetargetInitializedTargetMesh;
+	TWeakObjectPtr<const UIKRetargeter> RetargetInitializedAsset;
+	bool bDriverPoseValid = false;
+	bool bGaspPoseActive = false;
+	bool bPrevGaspPoseActive = false;
+	FName ActiveGaspDbName = NAME_None;
+	FName ActiveGaspAnimName = NAME_None;
 
-	// 动画资产快照（GameThread 从 UZeroStrafeLilyAnimInstance 同步，避免工作线程触碰 UObject 加载）
+	// 地面射线 Foot IK 快照
+	float SmoothedFootOffsetZL = 0.f;
+	float SmoothedFootOffsetZR = 0.f;
+	FVector SmoothedFootNormalCSL = FVector::UpVector;
+	FVector SmoothedFootNormalCSR = FVector::UpVector;
+	bool bFootHitL = false;
+	bool bFootHitR = false;
+
+	// 动画资产快照（GameThread 同步）
 	const UAnimSequence* SeqIdleADS = nullptr;
 	const UAnimSequence* SeqJogFwd = nullptr;
 	const UAnimSequence* SeqJogBwd = nullptr;
@@ -157,10 +189,12 @@ private:
 	const UAnimSequence* SeqHitReact = nullptr;
 
 	// 缓存的程序化骨骼索引与 WeaponSocket 局部变换
+	FCompactPoseBoneIndex IdxPelvis{INDEX_NONE};
 	FCompactPoseBoneIndex IdxSpine0{INDEX_NONE};
 	FCompactPoseBoneIndex IdxSpine1{INDEX_NONE};
 	FCompactPoseBoneIndex IdxSpine2{INDEX_NONE};
 	FCompactPoseBoneIndex IdxHead{INDEX_NONE};
+	FQuat HeadRestCS = FQuat::Identity;
 	FCompactPoseBoneIndex IdxClavicleR{INDEX_NONE};
 	FCompactPoseBoneIndex IdxUpperArmR{INDEX_NONE};
 	FCompactPoseBoneIndex IdxLowerArmR{INDEX_NONE};
@@ -168,6 +202,12 @@ private:
 	FCompactPoseBoneIndex IdxUpperArmL{INDEX_NONE};
 	FCompactPoseBoneIndex IdxLowerArmL{INDEX_NONE};
 	FCompactPoseBoneIndex IdxHandL{INDEX_NONE};
+	FCompactPoseBoneIndex IdxThighL{INDEX_NONE};
+	FCompactPoseBoneIndex IdxCalfL{INDEX_NONE};
+	FCompactPoseBoneIndex IdxFootL{INDEX_NONE};
+	FCompactPoseBoneIndex IdxThighR{INDEX_NONE};
+	FCompactPoseBoneIndex IdxCalfR{INDEX_NONE};
+	FCompactPoseBoneIndex IdxFootR{INDEX_NONE};
 	FTransform WeaponSocketRelTM = FTransform::Identity;
 	bool bHasWeaponSocket = false;
 
@@ -179,12 +219,12 @@ private:
 	bool bPendingPhysicsReset = false;
 	TWeakObjectPtr<const USkeleton> ConfiguredSkeleton;
 
-	// 当前 LOD 下的上半身骨骼掩码（上半身及其子孙）
+	// 上半身掩码（上半身及其子孙）与躯干混合掩码（上半身/上半身2 保留部分 GASP 律动）
 	TBitArray<> UpperBodyMask;
 };
 
 /**
- * 主角 Lily 原生动画实例：无需手动连线 AnimGraph，自动加载重定向动作并驱动流畅移动、动态持枪与 KawaiiPhysics。
+ * 主角 Lily 原生动画实例：GASP Motion Matching 混合底座 + 原生 Inertialization + 动态持枪 + KawaiiPhysics。
  */
 UCLASS(Blueprintable)
 class ZEROSTRAFE_API UZeroStrafeLilyAnimInstance : public UAnimInstance
@@ -204,6 +244,15 @@ public:
 	float GetCombatAimAlpha() const { return Proxy.GetCombatAimAlpha(); }
 	float GetAdsStanceAlpha() const { return Proxy.GetAdsStanceAlpha(); }
 	float GetRecoilKickBackCm() const { return Proxy.GetRecoilKickBackCm(); }
+	bool IsGaspMotionMatchingActive() const { return Proxy.IsGaspMotionMatchingActive(); }
+	FName GetActiveGaspDatabaseName() const { return Proxy.GetActiveGaspDatabaseName(); }
+	FName GetActiveGaspAnimName() const { return Proxy.GetActiveGaspAnimName(); }
+	float GetFootIKOffsetZ(bool bLeft) const { return Proxy.GetFootIKOffsetZ(bLeft); }
+
+	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|GASP")
+	TObjectPtr<UIKRetargeter> RetargeterUEFNToLily;
+	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|GASP")
+	TObjectPtr<USkeletalMesh> DriverSourceMesh;
 
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")
 	TObjectPtr<UAnimSequence> AnimIdleADS;

@@ -87,13 +87,19 @@ void AZeroStrafeBossBase::CombatTick(float DeltaSeconds, const FVector& ToPlayer
 	{
 		DrawDebugCircle(GetWorld(), Ground, Radius, 64, FColor::Red, false, 0, 0, 10, FVector::ForwardVector, FVector::RightVector, false);
 		const float JumpAlpha = FMath::Clamp(Age, 0.f, 1.f);
-		const float Lift = 400.f * FMath::Sin(PI * JumpAlpha);
+		const float Lift = FMath::Max(0.f, 400.f * FMath::Sin(PI * JumpAlpha));
 		Scale += Lift * .004f;
-		// 同步驱动 Actor/胶囊体跃起，避免受击盒留在地面错位。
-		SetActorLocation(FVector(GetActorLocation().X, GetActorLocation().Y, SlamGroundZ + HalfHeight + Lift), true);
+		// 空中以脚底为基准同步缩放受击盒。先上移再放大，下降时先收缩，避免卡进地面。
+		Stretch = 1.f;
+		UCapsuleComponent* Capsule = GetCapsuleComponent();
+		const float NewHalf = Scale * 50.f;
+		const float NewRadius = NewHalf * (110.f / 120.f);
+		const bool bGrowing = NewHalf > Capsule->GetUnscaledCapsuleHalfHeight();
+		if (!bGrowing) Capsule->SetCapsuleSize(NewRadius, NewHalf);
+		SetActorLocation(Ground + FVector(0, 0, NewHalf + Lift), true);
+		if (bGrowing) Capsule->SetCapsuleSize(NewRadius, NewHalf);
 		if (Age >= 1.f)
 		{
-			SetActorLocation(FVector(GetActorLocation().X, GetActorLocation().Y, SlamGroundZ + HalfHeight), false);
 			GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 			Skill = ESkill::Ring;
 			Age = 0;

@@ -2,6 +2,7 @@
 #include "ZeroStrafe.h"
 #include "ZeroStrafeDataTypes.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Sound/SoundBase.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -70,4 +71,21 @@ void AZeroStrafeGameMode::InitGame(const FString& MapName, const FString& Option
 	Preload(HeadshotSound);
 	Preload(SniperFireSound);
 	Preload(BarrelExplosionSound);
+	if (MapName.Contains(TEXT("Lvl_CyberHub_S01")))
+	{
+		ZombieMeleeMesh = FSoftObjectPath(TEXT("/Game/ZeroStrafe/Badlands/Enemies/SM_Enemy_ImZombie_Melee.SM_Enemy_ImZombie_Melee"));
+		ZombieShooterMesh = FSoftObjectPath(TEXT("/Game/ZeroStrafe/Badlands/Enemies/SM_Enemy_ImZombie_Shooter.SM_Enemy_ImZombie_Shooter"));
+		ZombieGrowl = FSoftObjectPath(TEXT("/Game/ZeroStrafe/Audio/sfx_zombie_growl_01.sfx_zombie_growl_01"));
+		ZombieHit = FSoftObjectPath(TEXT("/Game/ZeroStrafe/Audio/sfx_zombie_melee_hit.sfx_zombie_melee_hit"));
+		ZombieDeath = FSoftObjectPath(TEXT("/Game/ZeroStrafe/Audio/sfx_zombie_death_01.sfx_zombie_death_01"));
+		Preload(ZombieMeleeMesh);
+		Preload(ZombieShooterMesh);
+		MeleeMarker = FSoftObjectPath(TEXT("/Game/ZeroStrafe/CyberHub/Materials/M_Cyber_EmissiveAmber.M_Cyber_EmissiveAmber"));
+		ShooterMarker = FSoftObjectPath(TEXT("/Game/ZeroStrafe/CyberHub/Materials/M_Cyber_EmissiveCyan.M_Cyber_EmissiveCyan"));
+		if (!ZombieMeleeMesh.IsValid()) Preload(MeleeMarker);
+		if (!ZombieShooterMesh.IsValid()) Preload(ShooterMarker);
+		Preload(ZombieGrowl);
+		Preload(ZombieHit);
+		Preload(ZombieDeath);
+	}
 }

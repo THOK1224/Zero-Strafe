@@ -51,6 +51,28 @@ void AZeroStrafeEnemyBase::InitializeEnemy(FName Id, const FZeroStrafeEnemyStats
 	Ammo = {Weapon.MagazineSize, Weapon.MaxReserveAmmo};
 	GetCharacterMovement()->MaxWalkSpeed = Stats.MoveSpeed;
 	Side = FMath::RandBool() ? 1 : -1;
+	bMelee = Id == TEXT("iM_Zombie_Melee");
+	bShooter = Id == TEXT("iM_Zombie_Shooter");
+	if (IsPatrol())
+	{
+		PatrolOrigin = GetActorLocation();
+		const auto* Mode = GetWorld()->GetAuthGameMode<AZeroStrafeGameMode>();
+		if (auto* Model = bMelee ? Mode->ZombieMeleeMesh.Get() : Mode->ZombieShooterMesh.Get())
+		{
+			Body->SetStaticMesh(Model);
+			Body->SetRelativeLocation(FVector(0,0,-90));
+			Body->SetRelativeScale3D(FVector::OneVector);
+			Head->SetVisibility(false);
+		}
+		else if (auto* Marker = bMelee ? Mode->MeleeMarker.Get() : Mode->ShooterMarker.Get())
+		{
+			Head->SetMaterial(0, Marker);
+		}
+		RestScale = Body->GetRelativeScale3D();
+		if (bShooter && Mode->ZombieGrowl.IsValid())
+			UGameplayStatics::PlaySoundAtLocation(this, Mode->ZombieGrowl.Get(), PatrolOrigin);
+		return;
+	}
 	if (EnemyId == TEXT("ZywOo"))
 	{
 		Manager->OnAliveChanged.AddUObject(this, &AZeroStrafeEnemyBase::AliveChanged);
@@ -79,7 +101,13 @@ float AZeroStrafeEnemyBase::TakeDamage(float Damage, const FDamageEvent& Event, 
 		if (Manager.IsValid())
 		{
 			Manager->OnAliveChanged.RemoveAll(this);
-			Manager->EnemyKilled(Stats.ScoreValue);
+			if (IsPatrol())
+			{
+				Manager->Score += Stats.ScoreValue;
+				const auto* Mode = GetWorld()->GetAuthGameMode<AZeroStrafeGameMode>();
+				if (auto* Sound = Mode->ZombieDeath.Get()) UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+			}
+			else Manager->EnemyKilled(Stats.ScoreValue);
 		}
 		Destroy();
 	}
@@ -118,6 +146,17 @@ void AZeroStrafeEnemyBase::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!Player.IsValid() || Player->IsFinished() || Health <= 0) return;
 	const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
+	if (IsPatrol() && ToPlayer.SizeSquared2D() > FMath::Square(3200.f) && Lunge <= 0)
+	{
+		const bool bRing = FMath::Min(FMath::Abs(PatrolOrigin.X), FMath::Abs(PatrolOrigin.Y)) > 3000.;
+		const bool bAlongX = FMath::Abs(PatrolOrigin.X) > FMath::Abs(PatrolOrigin.Y);
+		const FVector Along = bAlongX != bRing ? FVector::ForwardVector : FVector::RightVector;
+		const FVector Travel = PatrolOrigin + Along * (500.f * Side) - GetActorLocation();
+		if (Travel.Size2D() < 90.f) Side *= -1;
+		SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Travel.GetSafeNormal2D().Rotation(), DeltaSeconds, 180.f));
+		Advance(Travel);
+		return;
+	}
 	// 保留绕背窗口，禁止精英瞬间转身。
 	SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), ToPlayer.GetSafeNormal2D().Rotation(), DeltaSeconds, 180.f));
 	CombatTick(DeltaSeconds, ToPlayer);
@@ -164,7 +203,7 @@ void AZeroStrafeEnemyBase::CombatTick(float DeltaSeconds, const FVector& ToPlaye
 		return;
 	}
 
-	const bool bGrunt = EnemyId == TEXT("iM");
+	const bool bGrunt = EnemyId == TEXT("iM") || bShooter;
 	const bool bSniper = EnemyId == TEXT("ZywOo");
 	FHitResult Wall;
 	FCollisionQueryParams Sight(SCENE_QUERY_STAT(Sight), false, this);
@@ -174,6 +213,23 @@ void AZeroStrafeEnemyBase::CombatTick(float DeltaSeconds, const FVector& ToPlaye
 			Sight);
 	const FVector Forward = ToPlayer.GetSafeNormal2D();
 	const float RangeError = ToPlayer.Size2D() - Stats.PreferredRange;
+	if (bMelee)
+	{
+		if (RangeError > 0 || !bVisible) Advance(Forward);
+		if (bVisible && Now >= NextBurst)
+		{
+			NextBurst = Now + 60.f / Weapon.FireRateRPM;
+			Lunge = .32f;
+			UGameplayStatics::ApplyDamage(Player.Get(), Weapon.DamagePerShot, nullptr, this, nullptr);
+			if (auto* Sound = GetWorld()->GetAuthGameMode<AZeroStrafeGameMode>()->ZombieHit.Get())
+				UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+		}
+		Lunge = FMath::Max(0.f, Lunge - DeltaSeconds);
+		const float Alpha = FMath::Sin(PI * Lunge / .32f);
+		Body->SetRelativeRotation(FRotator(-12.f * Alpha, 0, 0));
+		Body->SetRelativeScale3D(RestScale * FVector(1+.06f*Alpha, 1, 1-.07f*Alpha));
+		return;
+	}
 	if (bGrunt)
 	{
 		StrafeTime += DeltaSeconds;
@@ -208,6 +264,9 @@ void AZeroStrafeEnemyBase::CombatTick(float DeltaSeconds, const FVector& ToPlaye
 
 void AZeroStrafeEnemyBase::Shoot(FVector Direction, bool bMiss)
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (bMiss) LastMissDirection = Direction;
+#endif
 	if (!bMiss) Direction = FMath::VRandCone(Direction, FMath::DegreesToRadians(Weapon.BaseSpreadAngle));
 	const FVector Start = GetActorLocation();
 	const FVector End = Start + Direction * Weapon.MaxRangeCm;

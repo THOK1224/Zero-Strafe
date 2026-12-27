@@ -21,23 +21,15 @@
 |---|---|---|
 | **核心射击与战斗循环** | 已完成并稳定通过回归 | 移动、冲刺、翻滚无敌帧、右键越肩开镜（`FInterpTo`）、射击、换弹、`F` 键检视/场景交互、`G` 键无敌开关（HUD `[GOD]` 提示）；`DT_EnemyStats` / `DT_WeaponStats` / `DT_WaveConfig` 数据驱动；3 波次敌人（iM 跑打、NiKo 背后 >120° 马枪、ZywOo 1.2s 红激光与 1v1 残局强化）、双 Q 版无骨骼挤压回弹 Boss、8 个防重入连锁红漆爆炸油桶 |
 | **主角步枪与弹道特效** | 已完成并接入 UE | 自研达妮娅星盘水晶龙 AKM（`RawAssets/Weapons/HeroRifle/SM_HeroRifle.fbx`，37,952 三角面、6 模块、4 材质槽、3 层 UV、`0.9018 m` 长、枪口 `+X`、挂接 `WeaponSocket`）；纯着色器 `Unlit + Additive` 冰蓝星尘弹道对象池（`ZeroStrafeStardustTracer` + `M_Stardust_Beam`/`M_Stardust_Star`，DX12 SM6 预编译，空闲自动停 Tick） |
-| **莉莉角色与 3A 动作底座** | 底座已接入，`DBG-003` 修复中 | `SK_Lily` 原生厘米制导入（`1.6535 m`、全量 `223,515` 面、17 Morphs、34 材质槽、1,032 骨、全骨缩放 `1.0`），内置 `KawaiiPhysics`（14 头发链 + 20 裙摆链 + 头/胸/腰/双大腿碰撞体与翻滚重置）；V0.4 Round 1 已接入 UE 5.9 `PoseSearch`（16 个精选 GASP 数据库、182 资产 / `195.97 MB`、12,338 姿态）+ `RTG_UEFNToLily` 运行时重定向 + `FZeroStrafePoseInertializer` + 双脚 Foot IK + 自由/战斗双朝向切换；实机暴露 `DBG-003`（根骨 `[0] 全ての親` RefPose `90.56°` 旋转被覆写为 `Identity` 导致趴地），根因已定位并正由 Codex 修复 |
-| **赛博立体城寨（`Lvl_CyberHub_S01`）** | V0.3 落地 + `C-ENV-02` 首轮精修完成 | `240 m × 240 m` 三层立体枢纽（`-6 m / 0 m / +6 m / +12 m`、2,273 Actor、NavMesh 全联通）；Kit A（8 FBX）+ Kit B（8 FBX，含中心能源核、16 m 双层廊桥、四向扩展门与独立开关 `LockScreen`、远景剪影楼、全息看板、终端）+ Dressing（7 FBX，灯槽/街灯/横梁/风管/空调天线/防撞墩/停机坪标线），共 23 FBX / 57 UCX；已接入 3 套 Poly Haven 2K CC0 PBR（世界坐标干湿水洼粗糙度与法线）、4 套半透明扫描线看板（`M_Cyber_HoloScreen` + `MI_Cyber_Holo_1~4`）、61 盏实体灯具与高度雾；`ZeroStrafeHubManager` 驱动 3 信标、2 单向捷径门、4 补给终端（接入 50 条 48 kHz 梗语音 VO 与 +25% 伤害增益）与双路线 Boss 战 |
-| **MVP 废墟竞技场（`Lvl_MVPArena`）** | 已闭环保留为回归基准 | 100×100 m 废墟换皮、黄昏暖光、Megascans 混凝土材质与 4 个 48 kHz 基础音效；已关闭 `DBG-001`（100× 缩放穿模/增量坍缩/Usage Flag 缺失）与 `DBG-002`（墙影过重与曝光死黑）；继续保留作后台自动化回归基准 |
-| **自动化门禁与素材管线** | 持续扩展中 | `build_and_check.ps1` 编译通过；`validate_data_tables.py` 54/54 PASS；`check_v02_assets.py` 25/25 PASS；`check_cyber_kit.py -- --kit all` 220/220 PASS；UE NullRHI 6/6 自动化回归全 Success；`check_ue_logs_and_perf.py` 项目运行期 0 Error / 0 Warning；`fetch_cc0_pbr.py` 已幂等拉取 5 套 Poly Haven 2K CC0 PBR（15 文件 / `43.0 MB`），原图经 `.gitignore` 隔离，清单 `manifest_attribution.json` 入库追踪 |
+| **莉莉角色与 3A 动作底座** | 直立已修复，`DBG-004` 待修持枪握姿 | `SK_Lily` 原生厘米制导入（`1.6535 m`、全量 `223,515` 面、17 Morphs、34 材质槽、1,032 骨、全骨缩放 `1.0`），内置 `KawaiiPhysics`（14 头发链 + 20 裙摆链 + 身体碰撞体）；已接入 UE 5.9 `PoseSearch`（16 个精选 GASP 数据库、182 资产 / `195.97 MB`）+ `RTG_UEFNToLily` + 五次多项式惯性混合 + Foot IK + 自由/战斗双朝向切换；`DBG-003` 趴地已修复关闭（6 态直立通过），审图检出次生问题 `DBG-004`（GASP 下持枪朝向/握姿错位）待后续修复 |
+| **单一无缝主地图（`Lvl_CyberHub_S01`）** | 城寨+1 km 荒漠骨架已落地，待场景建模精修 | 已设为 `Config/DefaultEngine.ini` 默认启动与游戏地图（2,448 Actor、NavMesh 全联通）；中心 `240 m × 240 m` 三层赛博城寨（23 FBX / 57 UCX、CC0 PBR 干湿水洼、4 套扫描线看板、61 盏实体灯具、中心塔旋转、3 信标 / 2 单向门 / 4 补给终端 + 50 条 VO / 2 块空地整备台与限时挑战台 / 双路线 Boss）；外围扩展 `1 km × 1 km` 起伏荒漠 Landscape、四向+环形公路、4 处据点及 40 个公路巡逻点（每组 4 近战 + 1 枪手低伤害混编 iM 丧尸，当前为几何占位体，待 Codex 建模会话替换正式模型与荒漠场景道具） |
+| **MVP 废墟竞技场（`Lvl_MVPArena`）** | 已闭环保留为回归基准 | 100×100 m 废墟换皮、黄昏暖光、Megascans 混凝土材质与 4 个 48 kHz 基础音效；已关闭 `DBG-001` / `DBG-002`，保留作后台自动化回归基准 |
+| **自动化门禁与素材管线** | 全部门禁绿灯 | `build_and_check.ps1` 编译通过；`validate_data_tables.py --strict-badlands` 85/85 PASS；`check_v02_assets.py` 25/25 PASS；`check_cyber_kit.py -- --kit all` 310/310 PASS（23 FBX）；`check_badlands_assets.py -- --allow-missing` 就绪；`check_repo_hygiene.py` 10/10 PASS；UE NullRHI **7/7** 自动化回归全 Success；`check_ue_logs_and_perf.py` 项目运行期 0 Error / 0 Warning；`fetch_cc0_pbr.py` 已拉取 8 套 Poly Haven 2K CC0 PBR（24 文件）且 `synth_zombie_sfx.py` 已生成 3 个 48 kHz 丧尸 WAV |
 
-### 2. 当前并行施工进展（V0.4 Round 2，进行中）
+### 2. 待推进重点（下一阶段：场景建模精修 + `DBG-004` 收口）
 
-当前由 Codex 与 dsh 并行执行 6 项零文件冲突任务（详细要求见 [docs/PLAN.md](docs/PLAN.md)）：
-
-- **Codex（程序 + 建模主力）**：
-  1. `C-ANIM-01`（P0）：修复 `DBG-003` 主角趴地（锁根还原 `GetRefPoseTransform(0)`）、五态组件坐标直立核查与动作微调、补强直立断言与角色预览图 `preview_lily_anim.png`，顺手修复菲比跃起胶囊同步、补强 NiKo 119°/121° 断言并收口 `C-ENV-02` 残余 2 处小光斑。
-  2. `C-MODEL-01`（Blender 原创建模）：生成 100% 原创公路 iM 丧尸双变体模型（`SM_Enemy_ImZombie_Melee.fbx`、`SM_Enemy_ImZombie_Shooter.fbx`）及 5 件荒漠公路道具（隔离墩、太阳能信号塔、公路警戒牌、废车骨架、废墟遮阳棚）。
-  3. `C-WORLD-01`（大地图与玩法）：将 `Lvl_CyberHub_S01` 切换为默认启动主地图，敞开四向 16 m 城门外扩 `1 km × 1 km` 荒漠、公路网与 4–6 处废墟据点，接入低伤害偏近战混编公路 iM 丧尸（含原创模型）、中心能源核旋转动效与城内 2 块预留空地交互，新增 `ZeroStrafe.Hub.Badlands` 回归（目标 7/7 Success）与 `preview_badlands.png`。
-- **dsh（门禁 / 数据 / 素材 / 音效脚本）**：
-  1. `D-DATA-01`：扩展 `validate_data_tables.py`，增加荒漠丧尸低伤害门禁（`--strict-badlands`）与 `cyber_hub_s01.json` 坐标结构校验。
-  2. `D-TEST-02`：扩展 `check_cyber_kit.py` 覆全 `Dressing` 7 件（全部 23 FBX），新增 `check_badlands_assets.py`（5 公路道具 + 2 丧尸门禁）与 `check_repo_hygiene.py`（版权/体积/清单巡检）。
-  3. `D-ASSET-02`：扩展 `fetch_cc0_pbr.py` 补拉 3 套荒漠/锈蚀 Poly Haven 2K CC0 PBR（总计 8 套 / 24 文件），新增 `Scripts/audio/synth_zombie_sfx.py` 合成 3 个 48 kHz 丧尸基础战斗音效 WAV。
+- **Round 2 验收与未完成项**：Codex 程序线（`C-ANIM-01`、`C-WORLD-01`）与 dsh 全量门禁/素材线（`D-DATA-01`、`D-TEST-02`、`D-ASSET-02`）已验收归档并推送 `main`；按分工 `C-MODEL-01`（原创双变体公路 iM 丧尸 + 5 件荒漠公路道具）留待 Codex 建模会话与下一阶段场景打磨一并推进。
+- **审图暴露的核心待打磨点**：城寨建筑体块重复/中庭空旷/城门与荒漠过渡断层、荒漠地形塑料感与沿路叙事道具缺失、丧尸占位体替换，以及 `DBG-004`（GASP 持枪握姿与朝向错位、`OVERCHARGE` 镜像字样）。当前正与用户对齐场景打磨核心目标后再派工。
 
 ## 阶段路线图（V0.1 → V0.4）
 
@@ -47,7 +39,7 @@
 | **V0.2** | 自研水晶龙步枪、莉莉/双 Boss 导入、原生 `ZeroStrafeLilyAnimInstance` + `KawaiiPhysics`、废墟换皮、星尘弹道、`G` 键无敌与 `DBG-001/002` 关闭 | 已完成并同步 `main` |
 | **V0.3** | 模块化赛博建筑套件（Kit A/B）、`Lvl_CyberHub_S01` 240 m 三层枢纽与 `ZeroStrafeHubManager` 轻大世界探索玩法（6/6 回归通过） | 已完成并同步 `main` |
 | **V0.4 Round 1** | GASP Motion Matching 底座接入、城寨首轮 PBR/灯具/全息/装饰精修、Kit B 220 项门禁、日志体检与 Poly Haven CC0 管线 | 城寨/门禁/CC0 已验收归档；动作 `DBG-003` 转 Round 2 修复 |
-| **V0.4 Round 2** | 修复 `DBG-003`、默认启动切换为 `1 km × 1 km` 城寨+荒漠单一主地图、原创双变体公路 iM 丧尸与 5 件荒漠道具、城内空地与能源核动效、全套资产与合规门禁 | 施工中（Codex 3 项 + dsh 3 项） |
+| **V0.4 Round 2** | 修复 `DBG-003` + 历史缺陷、默认启动切换为 `1 km × 1 km` 城寨+荒漠单一主地图、公路低伤害丧尸机制、城内空地与能源核动效、全套门禁与 8 套 CC0 PBR/丧尸音效 | 程序与门禁/素材已验收归档推送 `main`；原创模型（`C-MODEL-01`）并入下一轮场景建模精修 |
 | **V0.4 Round 3** | 3A 动作真机观感打磨（起停/急转/滑铲翻越评估）、可选 Mixamo 骨骼丧尸动作升级、荒漠据点与星尘弹道/打击感细节微调 | 待启动 |
 | **V0.4 Round 4** | 全图 1080p 性能压测与 DrawCall/灯光/LOD 优化（目标平均 ≥60 FPS）、遗留缺陷收口、实机演示录屏与发布整理 | 待启动 |
 

@@ -1,18 +1,23 @@
-"""Validate V0.3 CyberHub Kit A FBX exports inside Blender headless mode.
+"""Validate V0.3 CyberHub Kit A / Kit B / Dressing FBX exports inside Blender headless mode.
 
 Run:
     blender --background --factory-startup --offline-mode --python-exit-code 1 \
-        --python Scripts/tests/check_cyber_kit.py [-- [--kit-dir PATH]]
+        --python Scripts/tests/check_cyber_kit.py [-- [--kit a|b|dressing|all] [--kit-dir PATH]]
 
-Checks all 8 Kit A modular FBX files against docs/SPEC.md and docs/PLAN.md:
+Checks the 8 Kit A modular FBX files, the 8 Kit B landmark FBX files and the
+7 Dressing detail FBX files (23 total) against docs/SPEC.md and docs/PLAN.md:
   * File existence, clean FBX import, mesh-only scene (no lights/cameras/empties).
   * Main mesh identity pivot at (0, 0, 0), exact dimensions (<= 0.02 m tolerance),
     and Z alignment (Floor/Catwalk walkable top at Z=0; others bottom at Z=0).
   * Co-generated convex UCX_<AssetName>* collision hulls with per-asset piece
-    counts and passability checks (WallArch doorway clearance at (0, 0, 2.0),
-    Catwalk open corridor, Ramp smooth 36.87 deg slope without stair steps).
-  * 6 shared material slot whitelist, >= 1 non-empty UV layer, no inverted
-    normals, and 300-8,000 triangles on each main mesh.
+    counts (Kit B requires exact counts, Skyline A/B must have 0) and passability
+    checks (Kit A: WallArch doorway, Catwalk corridor, Ramp smooth 36.87 deg
+    slope; Kit B: ExtensionGate 16 m doorway, SkyBridge two-level decks).
+  * Shared material slot whitelist (Kit A 6 materials, Kit B also allows the
+    new M_Cyber_HoloScreen slot), >= 1 non-empty UV layer, no inverted normals,
+    and 300-8,000 triangles on each main mesh.
+  * Dressing: bottom at Z=0, exact UCX piece counts (Lamp 1, Mast 2, Beam 1,
+    Duct 1, Plant 2, Conduit 3, Helipad 0) and the 6-material Kit A whitelist.
 Exit code 0 = all checks pass, 1 = at least one check failed.
 """
 from __future__ import annotations
@@ -34,7 +39,11 @@ from mathutils.bvhtree import BVHTree
 # ============================================================================
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_KIT_DIR = REPO_ROOT / "RawAssets" / "Environments" / "CyberHub" / "KitA"
+DEFAULT_KIT_DIRS = {
+    "a": REPO_ROOT / "RawAssets" / "Environments" / "CyberHub" / "KitA",
+    "b": REPO_ROOT / "RawAssets" / "Environments" / "CyberHub" / "KitB",
+    "dressing": REPO_ROOT / "RawAssets" / "Environments" / "CyberHub" / "Dressing",
+}
 
 SIZE_TOLERANCE_M = 0.02
 PIVOT_EPSILON = 1e-3
@@ -57,6 +66,7 @@ ALLOWED_MATERIALS = frozenset(
         "M_Cyber_EmissiveAmber",
     }
 )
+ALLOWED_MATERIALS_B = ALLOWED_MATERIALS | {"M_Cyber_HoloScreen"}
 
 
 @dataclass(frozen=True)
@@ -66,9 +76,10 @@ class AssetSpec:
     size_y: float
     min_z: float
     max_z: float
-    z_mode: str  # "top_zero", "tread_zero_railed", "bottom_zero", "ramp_railed"
+    z_mode: str  # "top_zero", "tread_zero_railed", "bottom_zero", "ramp_railed", "bridge_tread"
     min_ucx: int
     max_z_upper: float | None = None
+    exact_ucx: bool = False
 
 
 KIT_A_SPECS = (
@@ -81,6 +92,30 @@ KIT_A_SPECS = (
     AssetSpec("SM_Cyber_Railing_4m", 4.0, 0.20, 0.0, 1.15, "bottom_zero", 1),
     AssetSpec("SM_Cyber_Cover_Barrier_4m", 4.0, 0.60, 0.0, 1.15, "bottom_zero", 1),
 )
+
+KIT_B_SPECS = (
+    AssetSpec("SM_Cyber_Hero_CoreTower", 16.0, 16.0, 0.0, 30.0, "bottom_zero", 11, exact_ucx=True),
+    AssetSpec("SM_Cyber_Hero_SkyBridge_16m", 16.0, 8.0, -0.40, 7.10, "bridge_tread", 16, exact_ucx=True),
+    AssetSpec("SM_Cyber_Hero_ExtensionGate", 24.0, 2.0, 0.0, 6.0, "bottom_zero", 3, exact_ucx=True),
+    AssetSpec("SM_Cyber_Hero_LockScreen", 16.0, 0.1, 0.0, 5.0, "bottom_zero", 1, exact_ucx=True),
+    AssetSpec("SM_Cyber_Hero_Skyline_A", 16.0, 16.0, 0.0, 60.0, "bottom_zero", 0, exact_ucx=True),
+    AssetSpec("SM_Cyber_Hero_Skyline_B", 16.0, 16.0, 0.0, 84.0, "bottom_zero", 0, exact_ucx=True),
+    AssetSpec("SM_Cyber_Prop_HoloBillboard", 8.0, 0.4, 0.0, 4.0, "bottom_zero", 1, exact_ucx=True),
+    AssetSpec("SM_Cyber_Prop_DataTerminal", 1.2, 0.8, 0.0, 2.0, "bottom_zero", 1, exact_ucx=True),
+)
+
+DRESSING_SPECS = (
+    AssetSpec("SM_Cyber_Detail_Lamp", 3.0, 0.82, 0.0, 0.40, "bottom_zero", 1, exact_ucx=True),
+    AssetSpec("SM_Cyber_Detail_Mast", 3.0, 0.80, 0.0, 5.80, "bottom_zero", 2, exact_ucx=True),
+    AssetSpec("SM_Cyber_Detail_Beam", 8.0, 0.50, 0.0, 0.64, "bottom_zero", 1, exact_ucx=True),
+    AssetSpec("SM_Cyber_Detail_Duct", 8.0, 1.40, 0.0, 0.80, "bottom_zero", 1, exact_ucx=True),
+    AssetSpec("SM_Cyber_Detail_Plant", 5.0, 3.08, 0.0, 5.50, "bottom_zero", 2, exact_ucx=True),
+    AssetSpec("SM_Cyber_Detail_Conduit", 4.02, 1.02, 0.0, 1.24, "bottom_zero", 3, exact_ucx=True),
+    # Surface-only helipad markings: no collision hulls.
+    AssetSpec("SM_Cyber_Detail_Helipad", 12.0, 12.0, 0.0, 0.01, "bottom_zero", 0, exact_ucx=True),
+)
+
+KIT_SPECS = {"a": KIT_A_SPECS, "b": KIT_B_SPECS, "dressing": DRESSING_SPECS}
 
 
 class CheckLog:
@@ -400,6 +435,13 @@ def _check_dimensions_and_z(spec: AssetSpec, main_obj, main_bvh: BVHTree, hulls:
             f"Z bounds (base={spec.min_z:.2f}, top in [{spec.max_z:.2f}, {upper:.2f}])",
             f"min_z={lo.z:.4f}, max_z={hi.z:.4f}",
         )
+    elif spec.z_mode == "bridge_tread":
+        z_ok = abs(lo.z - spec.min_z) <= SIZE_TOLERANCE_M and abs(hi.z - spec.max_z) <= SIZE_TOLERANCE_M
+        log.check(
+            z_ok,
+            f"Z bounds (truss min={spec.min_z:.2f}, railing max={spec.max_z:.2f})",
+            f"min_z={lo.z:.4f}, max_z={hi.z:.4f}",
+        )
 
 
 def _check_special_passability(spec: AssetSpec, main_bvh: BVHTree, hulls: list[dict], log: CheckLog) -> None:
@@ -514,9 +556,95 @@ def _check_special_passability(spec: AssetSpec, main_bvh: BVHTree, hulls: list[d
             f"slope={slope_hulls}, +Y_rail={rail_pos}, -Y_rail={rail_neg}",
         )
 
+    elif spec.name == "SM_Cyber_Hero_ExtensionGate":
+        blocked = []
+        for x in (-7.5, -4.0, 0.0, 4.0, 7.5):
+            for y in (-0.9, 0.0, 0.9):
+                for z in (0.2, 2.5, 4.7):
+                    hit = _point_in_any_hull(Vector((x, y, z)), hulls, margin=0.01)
+                    if hit:
+                        blocked.append(f"({x:.1f},{y:.1f},{z:.2f})->{hit}")
+        for x in (-7.0, 0.0, 7.0):
+            for z in (0.5, 2.5, 4.6):
+                vis_loc, _n, _i, _d = main_bvh.ray_cast(
+                    Vector((x, -3.0, z)), Vector((0.0, 1.0, 0.0)), 6.0
+                )
+                if vis_loc is not None:
+                    blocked.append(f"visual_mesh_hit_at_{_vec_text(vis_loc, 3)}")
+        log.check(
+            not blocked,
+            "ExtensionGate doorway clearance (16.0x5.0 m, center open)",
+            "doorway clear (UCX + visual)" if not blocked else "; ".join(blocked[:6]),
+        )
 
-def validate_asset(spec: AssetSpec, kit_dir: Path, log: CheckLog) -> None:
-    """Validate one Kit A FBX asset against every geometry, collision, and material rule."""
+        probes = {
+            "left_pillar": Vector((-10.0, 0.0, 2.5)),
+            "right_pillar": Vector((10.0, 0.0, 2.5)),
+            "top_lintel": Vector((0.0, 0.0, 5.5)),
+        }
+        hits = {label: _point_in_any_hull(pt, hulls, margin=0.02) for label, pt in probes.items()}
+        unique_hits = {name for name in hits.values() if name is not None}
+        log.check(
+            all(v is not None for v in hits.values()) and len(unique_hits) >= 3,
+            "ExtensionGate UCX split (left pillar + right pillar + lintel)",
+            ", ".join(f"{k}={v}" for k, v in hits.items()),
+        )
+
+    elif spec.name == "SM_Cyber_Hero_SkyBridge_16m":
+        ucx_bvhs = [h["bvh"] for h in hulls]
+        for deck_z, deck_name in ((0.0, "lower"), (6.0, "upper")):
+            tread_issues = []
+            for x in (-7.8, -4.0, 0.0, 4.0, 7.8):
+                for y in (-3.0, 0.0, 3.0):
+                    hit_mesh, _ = _raycast_down([main_bvh], x, y, deck_z + 0.5, max_dist=3.0)
+                    if hit_mesh is None or abs(hit_mesh.z - deck_z) > SIZE_TOLERANCE_M:
+                        tread_issues.append(
+                            f"mesh@{x:.1f},{y:.1f}={None if hit_mesh is None else f'{hit_mesh.z:.4f}'}"
+                        )
+                    hit_ucx, _ = _raycast_down(ucx_bvhs, x, y, deck_z + 0.5, max_dist=3.0)
+                    if hit_ucx is None or abs(hit_ucx.z - deck_z) > SIZE_TOLERANCE_M:
+                        tread_issues.append(
+                            f"ucx@{x:.1f},{y:.1f}={None if hit_ucx is None else f'{hit_ucx.z:.4f}'}"
+                        )
+            log.check(
+                not tread_issues,
+                f"SkyBridge {deck_name} deck tread at Z={deck_z:.1f} (mesh + UCX)",
+                "all 15 samples within 0.02 m" if not tread_issues else "; ".join(tread_issues[:6]),
+            )
+
+        blocked = []
+        for deck_z in (0.0, 6.0):
+            for x in (-7.8, -4.0, 0.0, 4.0, 7.8):
+                for y in (-3.0, 0.0, 3.0):
+                    for dz in (0.35, 1.25, 1.95):
+                        hit = _point_in_any_hull(Vector((x, y, deck_z + dz)), hulls, margin=0.01)
+                        if hit:
+                            blocked.append(f"({x:.1f},{y:.1f},{deck_z + dz:.2f})->{hit}")
+        log.check(
+            not blocked,
+            "SkyBridge both decks walkable corridor & ends clear",
+            "walkway clear" if not blocked else "; ".join(blocked[:6]),
+        )
+
+        rail_pos = [h["name"] for h in hulls if h["max"].y >= 3.8 and h["max"].z >= 6.9]
+        rail_neg = [h["name"] for h in hulls if h["min"].y <= -3.8 and h["max"].z >= 6.9]
+        deck_hulls = [h["name"] for h in hulls if h["max"].y >= 3.5 and h["min"].y <= -3.5]
+        distinct = set(rail_pos + rail_neg + deck_hulls)
+        log.check(
+            bool(deck_hulls) and bool(rail_pos) and bool(rail_neg) and len(distinct) >= 3,
+            "SkyBridge UCX split (decks + both side railings)",
+            f"decks={sorted(set(deck_hulls))[:4]}, +Y_rail={sorted(set(rail_pos))[:3]}, "
+            f"-Y_rail={sorted(set(rail_neg))[:3]}",
+        )
+
+
+def validate_asset(
+    spec: AssetSpec,
+    kit_dir: Path,
+    log: CheckLog,
+    allowed_materials: frozenset[str] = ALLOWED_MATERIALS,
+) -> None:
+    """Validate one CyberHub FBX asset against every geometry, collision, and material rule."""
     fbx_path = kit_dir / f"{spec.name}.fbx"
     print(f"\n=== {spec.name} ===")
     if not _load_fbx(fbx_path, log):
@@ -560,9 +688,15 @@ def validate_asset(spec: AssetSpec, kit_dir: Path, log: CheckLog) -> None:
         for h in hulls
         if not h["is_convex"]
     ]
+    ucx_ok = len(hulls) == spec.min_ucx if spec.exact_ucx else len(hulls) >= spec.min_ucx
+    ucx_label = (
+        f"UCX convex hulls (exact {spec.min_ucx})"
+        if spec.exact_ucx
+        else f"UCX convex hulls (>= {spec.min_ucx})"
+    )
     log.check(
-        len(hulls) >= spec.min_ucx and not bad_hulls,
-        f"UCX convex hulls (>= {spec.min_ucx})",
+        ucx_ok and not bad_hulls,
+        ucx_label,
         f"count={len(hulls)}" + (f", invalid={bad_hulls}" if bad_hulls else ""),
     )
 
@@ -590,10 +724,10 @@ def validate_asset(spec: AssetSpec, kit_dir: Path, log: CheckLog) -> None:
 
     slots = [slot.material.name if slot.material else None for slot in main_obj.material_slots]
     empty_slots = sum(1 for name in slots if name is None)
-    disallowed = sorted({name for name in slots if name is not None and name not in ALLOWED_MATERIALS})
+    disallowed = sorted({name for name in slots if name is not None and name not in allowed_materials})
     log.check(
         len(slots) >= 1 and empty_slots == 0 and not disallowed,
-        "material slots strictly in 6-material whitelist",
+        f"material slots strictly in {len(allowed_materials)}-material whitelist",
         f"slots={slots}" + (f", disallowed={disallowed}" if disallowed else ""),
     )
 
@@ -619,37 +753,76 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(
         prog="check_cyber_kit.py",
-        description="Validate V0.3 CyberHub Kit A FBX assets in Blender headless mode.",
+        description="Validate V0.3 CyberHub Kit A / Kit B FBX assets in Blender headless mode.",
+    )
+    parser.add_argument(
+        "--kit",
+        choices=("a", "b", "dressing", "all"),
+        default="all",
+        help="which kit to validate: a, b, dressing or all (default: all)",
     )
     parser.add_argument(
         "--kit-dir",
-        default=str(DEFAULT_KIT_DIR),
-        help="directory holding the 8 Kit A FBX files (default: RawAssets/Environments/CyberHub/KitA)",
+        default=None,
+        help=(
+            "override kit folder; with --kit a|b it is that kit's folder, with --kit all it "
+            "must contain KitA/, KitB/ and Dressing/ subfolders; with --kit dressing it is the "
+            "Dressing folder (default: RawAssets/Environments/CyberHub/{KitA,KitB,Dressing})"
+        ),
     )
     return parser.parse_args(argv)
 
 
-def validate_kit(kit_dir: Path) -> CheckLog:
-    """Validate all 8 Kit A FBX files in kit_dir and return the aggregated log."""
-    log = CheckLog()
-    print(f"[check_cyber_kit] kit dir: {kit_dir}")
-    for spec in KIT_A_SPECS:
-        validate_asset(spec, kit_dir, log)
+def _resolve_kit_dirs(args) -> dict[str, Path]:
+    selected = ("a", "b", "dressing") if args.kit == "all" else (args.kit,)
+    if args.kit_dir is not None:
+        override = Path(args.kit_dir)
+        if args.kit == "all":
+            return {
+                "a": override / "KitA",
+                "b": override / "KitB",
+                "dressing": override / "Dressing",
+            }
+        return {args.kit: override}
+    return {key: DEFAULT_KIT_DIRS[key] for key in selected}
 
-    blend_path = kit_dir / "cyber_kit_a.blend"
-    preview_path = kit_dir / "preview_kit_a.png"
-    log.info("companion files", f"blend={blend_path.is_file()}, preview={preview_path.is_file()}")
+
+def validate_kit(kit_key: str, kit_dir: Path) -> CheckLog:
+    """Validate one kit's FBX files in kit_dir and return the aggregated log."""
+    specs = KIT_SPECS[kit_key]
+    allowed = ALLOWED_MATERIALS_B if kit_key == "b" else ALLOWED_MATERIALS
+    log = CheckLog()
+    print(f"\n########## Kit {kit_key.upper()} ##########")
+    print(f"[check_cyber_kit] kit dir: {kit_dir}")
+    for spec in specs:
+        validate_asset(spec, kit_dir, log, allowed)
+
+    blend_name = "cyber_dressing.blend" if kit_key == "dressing" else f"cyber_kit_{kit_key}.blend"
+    blend_path = kit_dir / blend_name
+    if kit_key == "a":
+        preview_path = kit_dir / "preview_kit_a.png"
+        log.info("companion files", f"blend={blend_path.is_file()}, preview={preview_path.is_file()}")
+    else:
+        log.info("companion files", f"blend={blend_path.is_file()}")
     return log
 
 
 def main() -> int:
     """CLI entrypoint returning 0 on PASS and 1 on FAIL."""
     args = parse_args()
-    log = validate_kit(Path(args.kit_dir))
-    if log.failed == 0:
-        print(f"\nRESULT: PASS ({log.passed} checks passed, 0 failed)")
+    kit_dirs = _resolve_kit_dirs(args)
+    total = CheckLog()
+    for kit_key in ("a", "b", "dressing"):
+        if kit_key not in kit_dirs:
+            continue
+        log = validate_kit(kit_key, kit_dirs[kit_key])
+        print(f"[summary] Kit {kit_key.upper()}: {log.passed} passed, {log.failed} failed")
+        total.passed += log.passed
+        total.failed += log.failed
+    if total.failed == 0:
+        print(f"\nRESULT: PASS ({total.passed} checks passed, 0 failed)")
         return 0
-    print(f"\nRESULT: FAIL ({log.passed} checks passed, {log.failed} failed)")
+    print(f"\nRESULT: FAIL ({total.passed} checks passed, {total.failed} failed)")
     return 1
 
 

@@ -1,12 +1,14 @@
 """Validate the Zero-Strafe source data tables under RawAssets/Data.
 
 Usage:
-    python Scripts/tests/validate_data_tables.py [--data-dir PATH]
+    python Scripts/tests/validate_data_tables.py [--data-dir PATH] [--strict-badlands]
 
 Checks the three CSV files for UTF-8 without BOM, documented headers and
 column counts, valid enum values, numeric fields, foreign keys and wave
 health totals. Also checks that dialogues_and_hud.json has every required
-enemy dialogue and HUD key.
+enemy dialogue and HUD key, validates the optional desert iM zombie rows
+(low-damage thresholds, --strict-badlands forces them to exist), and checks
+the structure and bounded coordinates of cyber_hub_s01.json.
 Exit code 0 = pass, 1 = validation failure, 2 = usage/IO error.
 """
 from __future__ import annotations
@@ -27,6 +29,36 @@ ENEMY_FILE = "DT_EnemyStats.csv"
 WEAPON_FILE = "DT_WeaponStats.csv"
 WAVE_FILE = "DT_WaveConfig.csv"
 DIALOGUE_FILE = "dialogues_and_hud.json"
+HUB_FILE = "cyber_hub_s01.json"
+
+# Optional V0.4 badlands rows: name -> max DamagePerShot of the referenced weapon.
+BADLANDS_ENEMY_LIMITS = {
+    "iM_Zombie_Melee": 10.0,
+    "iM_Zombie_Shooter": 6.0,
+}
+BADLANDS_HEALTH_RANGE = (50, 150)
+BADLANDS_SPEED_RANGE = (250, 500)
+
+HUB_REQUIRED_KEYS = (
+    "units", "start", "ground", "tunnel", "tunnel_openings", "core", "bridge",
+    "wings", "ramps", "summit", "roof_spawns", "gates", "beacons", "supplies",
+    "shortcuts", "plots", "blocks", "covers", "streetlights", "ceiling_lights",
+)
+HUB_VECTOR_DIMS = {
+    "start": 3, "ground": 5, "tunnel": 5, "core": 3, "bridge": 3, "summit": 3,
+}
+HUB_POINT_LIST_DIMS = {
+    "tunnel_openings": (3, 1),
+    "wings": (5, 1),
+    "ramps": (3, 1),
+    "roof_spawns": (3, 1),
+    "plots": (2, 2),
+    "blocks": (3, 0),
+    "covers": (2, 0),
+    "streetlights": (3, 0),
+    "ceiling_lights": (3, 0),
+}
+HUB_COORD_LIMIT = 550.0
 
 ENEMY_COLUMNS = [
     "Name", "DisplayName", "RoleType", "MaxHealth", "MoveSpeed", "PreferredRange",
@@ -367,6 +399,86 @@ def validate_wave_totals(tables, report: Report):
         report.fail(f"wave totals: unexpected WaveIndex values {unexpected}")
 
 
+def validate_badlands_enemies(tables, report: Report, strict: bool):
+    """Check optional desert zombie rows and their referenced weapon rows."""
+    enemy_rows = tables.get(ENEMY_FILE)
+    weapon_rows = tables.get(WEAPON_FILE)
+    if enemy_rows is None:
+        if strict:
+            report.fail(f"{ENEMY_FILE}: --strict-badlands requires the enemy table")
+        return
+
+    enemies = {
+        row.get("Name", ""): (line_no, row)
+        for line_no, row in enemy_rows
+        if row.get("Name", "") in BADLANDS_ENEMY_LIMITS
+    }
+    weapons = {
+        row.get("Name", ""): row
+        for _, row in (weapon_rows or [])
+    }
+
+    for name, damage_limit in BADLANDS_ENEMY_LIMITS.items():
+        if name not in enemies:
+            if strict:
+                report.fail(f"{ENEMY_FILE}: --strict-badlands requires row '{name}'")
+            continue
+        line_no, row = enemies[name]
+
+        try:
+            health = int(row.get("MaxHealth", ""), 10)
+        except ValueError:
+            health = None
+        health_ok = health is not None and BADLANDS_HEALTH_RANGE[0] <= health <= BADLANDS_HEALTH_RANGE[1]
+        if health_ok:
+            report.ok(f"{ENEMY_FILE}: {name} MaxHealth={health} in [{BADLANDS_HEALTH_RANGE[0]}, {BADLANDS_HEALTH_RANGE[1]}]")
+        else:
+            report.fail(
+                f"{ENEMY_FILE}: line {line_no} ({name}) MaxHealth='{row.get('MaxHealth', '')}' "
+                f"not in [{BADLANDS_HEALTH_RANGE[0]}, {BADLANDS_HEALTH_RANGE[1]}]"
+            )
+
+        try:
+            speed = float(row.get("MoveSpeed", ""))
+        except ValueError:
+            speed = None
+        speed_ok = (
+            speed is not None
+            and math.isfinite(speed)
+            and BADLANDS_SPEED_RANGE[0] <= speed <= BADLANDS_SPEED_RANGE[1]
+        )
+        if speed_ok:
+            report.ok(f"{ENEMY_FILE}: {name} MoveSpeed={speed:g} in [{BADLANDS_SPEED_RANGE[0]}, {BADLANDS_SPEED_RANGE[1]}]")
+        else:
+            report.fail(
+                f"{ENEMY_FILE}: line {line_no} ({name}) MoveSpeed='{row.get('MoveSpeed', '')}' "
+                f"not in [{BADLANDS_SPEED_RANGE[0]}, {BADLANDS_SPEED_RANGE[1]}]"
+            )
+
+        ref = row.get("WeaponRowName", "")
+        weapon = weapons.get(ref)
+        if weapon is None:
+            report.fail(
+                f"{ENEMY_FILE}: line {line_no} ({name}) WeaponRowName '{ref}' "
+                "has no DT_WeaponStats row"
+            )
+            continue
+        report.ok(f"{ENEMY_FILE}: {name} WeaponRowName '{ref}' resolves in DT_WeaponStats")
+
+        try:
+            damage = float(weapon.get("DamagePerShot", ""))
+        except ValueError:
+            damage = None
+        damage_ok = damage is not None and math.isfinite(damage) and 0.0 < damage <= damage_limit
+        if damage_ok:
+            report.ok(f"{WEAPON_FILE}: {name} weapon '{ref}' DamagePerShot={damage:g} <= {damage_limit:g}")
+        else:
+            report.fail(
+                f"{WEAPON_FILE}: {name} weapon '{ref}' DamagePerShot='{weapon.get('DamagePerShot', '')}' "
+                f"must be > 0 and <= {damage_limit:g}"
+            )
+
+
 def load_json(path: Path, report: Report):
     name = path.name
     try:
@@ -467,15 +579,27 @@ def validate_dialogues(data_dir: Path, tables, report: Report):
             report.warn(f"{DIALOGUE_FILE}: enemies checked by required keys only (DT_EnemyStats unavailable)")
             required_enemy_keys = sorted(enemies)
         else:
-            required_enemy_keys = sorted(row_name_set(enemy_rows))
+            # Optional badlands rows are not required to have dialogue entries
+            # (the five baseline enemies still are).
+            optional_badlands = set(BADLANDS_ENEMY_LIMITS)
+            all_enemy_names = row_name_set(enemy_rows)
+            required_enemy_keys = sorted(all_enemy_names - optional_badlands)
             missing = sorted(set(required_enemy_keys) - set(enemies))
-            extra = sorted(set(enemies) - set(required_enemy_keys))
+            extra = sorted(set(enemies) - all_enemy_names)
             if missing:
                 report.fail(f"{DIALOGUE_FILE}: enemies missing for DT_EnemyStats rows {missing}")
             if extra:
                 report.warn(f"{DIALOGUE_FILE}: enemies entries without a DT_EnemyStats row {extra}")
             if not missing:
-                report.ok(f"{DIALOGUE_FILE}: every DT_EnemyStats Name has an enemies entry ({len(required_enemy_keys)})")
+                report.ok(
+                    f"{DIALOGUE_FILE}: every required DT_EnemyStats Name has an enemies entry "
+                    f"({len(required_enemy_keys)})"
+                )
+            optional_keys = [
+                key for key in sorted(optional_badlands & set(enemies))
+                if key in all_enemy_names
+            ]
+            required_enemy_keys.extend(optional_keys)
         complete = 0
         for key in required_enemy_keys:
             if key not in enemies:
@@ -524,7 +648,173 @@ def validate_dialogues(data_dir: Path, tables, report: Report):
         report.fail(f"{DIALOGUE_FILE}: 'hud' must be an object")
 
 
-def validate(data_dir: Path):
+def _hub_point(value, dims: int) -> bool:
+    """True when value is a list of exactly dims finite numbers."""
+    return (
+        isinstance(value, list)
+        and len(value) == dims
+        and all(
+            isinstance(item, (int, float)) and not isinstance(item, bool) and math.isfinite(item)
+            for item in value
+        )
+    )
+
+
+def validate_cyber_hub(data_dir: Path, report: Report):
+    """Check the required fields, shapes and bounded coordinates of cyber_hub_s01.json."""
+    data = load_json(data_dir / HUB_FILE, report)
+    if data is None:
+        return
+
+    missing = [key for key in HUB_REQUIRED_KEYS if key not in data]
+    if missing:
+        report.fail(f"{HUB_FILE}: missing required keys {missing}")
+    else:
+        report.ok(f"{HUB_FILE}: all {len(HUB_REQUIRED_KEYS)} required keys present")
+
+    unknown = [
+        key for key in data
+        if key not in HUB_REQUIRED_KEYS and not key.startswith("badlands_")
+    ]
+    if unknown:
+        report.warn(f"{HUB_FILE}: unexpected top-level keys {sorted(unknown)}")
+    badlands_keys = sorted(key for key in data if key.startswith("badlands_"))
+    if badlands_keys:
+        report.ok(f"{HUB_FILE}: optional badlands_* keys accepted ({', '.join(badlands_keys)})")
+
+    if "units" in data:
+        if data.get("units") == "m":
+            report.ok(f"{HUB_FILE}: units='m'")
+        else:
+            report.fail(f"{HUB_FILE}: units must be 'm', got {data.get('units')!r}")
+
+    points = []
+    for key, dims in HUB_VECTOR_DIMS.items():
+        if key not in data:
+            continue
+        value = data[key]
+        if _hub_point(value, dims):
+            points.append((key, value))
+            report.ok(f"{HUB_FILE}: {key} is a {dims}-number vector")
+        else:
+            report.fail(f"{HUB_FILE}: {key} must be a {dims}-number coordinate vector, got {value!r}")
+
+    for key, (dims, minimum) in HUB_POINT_LIST_DIMS.items():
+        if key not in data:
+            continue
+        value = data[key]
+        if not isinstance(value, list):
+            report.fail(f"{HUB_FILE}: {key} must be a list of {dims}D points, got {type(value).__name__}")
+            continue
+        bad = [f"[{index}]={item!r}" for index, item in enumerate(value) if not _hub_point(item, dims)]
+        count_ok = len(value) >= minimum
+        if count_ok and not bad:
+            for index, item in enumerate(value):
+                points.append((f"{key}[{index}]", item))
+            report.ok(f"{HUB_FILE}: {key} has {len(value)} {dims}D point(s) (min {minimum})")
+        else:
+            detail = []
+            if not count_ok:
+                detail.append(f"count={len(value)} (expected >= {minimum})")
+            if bad:
+                detail.append("invalid " + ", ".join(bad[:5]))
+            report.fail(f"{HUB_FILE}: {key}: {'; '.join(detail)}")
+
+    if "gates" in data:
+        gates = data["gates"]
+        errors = []
+        if not isinstance(gates, dict):
+            errors.append(f"must be an object, got {type(gates).__name__}")
+        else:
+            if len(gates) < 4:
+                errors.append(f"count={len(gates)} (expected >= 4 directions)")
+            for name, gate in gates.items():
+                if not _hub_point(gate, 4):
+                    errors.append(f"{name}={gate!r} is not [x, y, z, yaw]")
+                    continue
+                if not -360.0 <= gate[3] <= 360.0:
+                    errors.append(f"{name} yaw={gate[3]} out of [-360, 360]")
+                    continue
+                points.append((f"gates.{name}", gate[:3]))
+        if errors:
+            report.fail(f"{HUB_FILE}: gates: {'; '.join(errors)}")
+        else:
+            report.ok(f"{HUB_FILE}: gates has {len(gates)} directions {sorted(gates)}")
+
+    if "beacons" in data:
+        beacons = data["beacons"]
+        errors = []
+        if not isinstance(beacons, dict):
+            errors.append(f"must be an object, got {type(beacons).__name__}")
+        else:
+            if len(beacons) != 3:
+                errors.append(f"count={len(beacons)} (expected 3 beacons)")
+            for name, group in beacons.items():
+                if not isinstance(group, list) or not group:
+                    errors.append(f"{name} must be a non-empty list")
+                    continue
+                if not _hub_point(group[0], 3):
+                    errors.append(f"{name}[0] must be a 3D point")
+                else:
+                    points.append((f"beacons.{name}[0]", group[0]))
+                for index, item in enumerate(group[1:], start=1):
+                    if not _hub_point(item, 2):
+                        errors.append(f"{name}[{index}] must be a 2D point")
+                    else:
+                        points.append((f"beacons.{name}[{index}]", item))
+        if errors:
+            report.fail(f"{HUB_FILE}: beacons: {'; '.join(errors)}")
+        else:
+            report.ok(f"{HUB_FILE}: beacons has 3 entries {sorted(beacons)}")
+
+    if "supplies" in data:
+        supplies = data["supplies"]
+        if isinstance(supplies, list) and supplies and all(_hub_point(item, 3) for item in supplies):
+            for index, item in enumerate(supplies):
+                points.append((f"supplies[{index}]", item))
+            report.ok(f"{HUB_FILE}: supplies has {len(supplies)} 3D point(s)")
+        else:
+            report.fail(f"{HUB_FILE}: supplies must be a non-empty list of 3D points")
+
+    if "shortcuts" in data:
+        shortcuts = data["shortcuts"]
+        errors = []
+        if not isinstance(shortcuts, dict):
+            errors.append(f"must be an object, got {type(shortcuts).__name__}")
+        else:
+            for name, pair in shortcuts.items():
+                if (
+                    not isinstance(pair, list)
+                    or len(pair) != 2
+                    or not all(_hub_point(item, 3) for item in pair)
+                ):
+                    errors.append(f"{name} must be [3D point, 3D point]")
+                    continue
+                points.append((f"shortcuts.{name}[0]", pair[0]))
+                points.append((f"shortcuts.{name}[1]", pair[1]))
+        if errors:
+            report.fail(f"{HUB_FILE}: shortcuts: {'; '.join(errors)}")
+        else:
+            report.ok(f"{HUB_FILE}: shortcuts has {len(shortcuts)} two-point route(s)")
+
+    out_of_range = []
+    for label, coords in points:
+        for axis, number in zip("xyz", coords):
+            if not -HUB_COORD_LIMIT <= number <= HUB_COORD_LIMIT:
+                out_of_range.append(f"{label}.{axis}={number}")
+    if out_of_range:
+        report.fail(
+            f"{HUB_FILE}: coordinates outside [-{HUB_COORD_LIMIT:g}, {HUB_COORD_LIMIT:g}] m: "
+            f"{', '.join(out_of_range[:8])}"
+        )
+    elif points:
+        report.ok(
+            f"{HUB_FILE}: all {len(points)} coordinates within "
+            f"[-{HUB_COORD_LIMIT:g}, {HUB_COORD_LIMIT:g}] m"
+        )
+
+
+def validate(data_dir: Path, strict_badlands: bool = False):
     report = Report()
     tables = {}
     for filename, spec in TABLE_SPECS.items():
@@ -540,7 +830,9 @@ def validate(data_dir: Path):
 
     validate_foreign_keys(tables, report)
     validate_wave_totals(tables, report)
+    validate_badlands_enemies(tables, report, strict_badlands)
     validate_dialogues(data_dir, tables, report)
+    validate_cyber_hub(data_dir, report)
 
     status = "PASS" if report.failed == 0 else "FAIL"
     print(
@@ -557,13 +849,18 @@ def main():
         default=str(DEFAULT_DATA_DIR),
         help="directory containing the source CSV/JSON files (default: RawAssets/Data)",
     )
+    parser.add_argument(
+        "--strict-badlands",
+        action="store_true",
+        help="require the optional iM_Zombie_Melee / iM_Zombie_Shooter rows to exist",
+    )
     args = parser.parse_args()
     data_dir = Path(args.data_dir)
     if not data_dir.is_dir():
         print(f"[validate_data_tables] ERROR: data directory not found: {data_dir}", file=sys.stderr)
         return 2
     print(f"[validate_data_tables] data dir: {data_dir.resolve()}")
-    return validate(data_dir)
+    return validate(data_dir, strict_badlands=args.strict_badlands)
 
 
 if __name__ == "__main__":

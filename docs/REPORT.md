@@ -6,7 +6,38 @@
 
 # REPORT from Antigravity
 
-### 1. `A-POLISH-01` 动作流畅化、星尘弹道修复、射击枪口对准目标与无敌模式（2026-12-27）
+### 1. `A-ANIM-01` Lily 3A 动作系统底座（GASP Motion Matching 混合路线）（2026-12-27）
+- **改动文件**：
+  - `ZeroStrafe.uproject`（保持 UTF-8 无 BOM，`7B 0D 0A`）：启用 `IKRig`、`PoseSearch`、`AnimationWarping`、`AnimationLocomotionLibrary`、`Chooser`、`MotionWarping`、`BlendStack` 原生插件。
+  - `Source/ZeroStrafe/ZeroStrafe.Build.cs`：新增上述 7 个插件对应运行时模块依赖。
+  - `.gitignore`：隔离 `Content/Characters/UEFN_Mannequin/`、`Content/ZeroStrafe/GASP/`、`Content/Misc/SandboxAnimCurveCompressionSettings.uasset`。
+  - 新增 `Scripts/ue/setup_gasp_motion_matching.py`：分 `copy`（在 `GameAnimationSample.uproject` 仅抓取 16 个核心 PoseSearch 数据库 1-hop 直接依赖 + 基础骨骼/材质，跳过 `Normalization_Sets/` 与 `CHT_*`，精简至 **182 资产 / 195.97 MB**，较首轮 839 资产 / 994.25 MB 削减 80%）与 `configure`（无条件清空并重存 16 个数据库 `normalization_set` 清除残留 `PSN_*` 导入、清理悬空蓝图 Notify、生成 `IKRig_UEFN_ZeroStrafe` + `RTG_UEFNToLily` 并同步预构建 16/16 PoseSearch DDC 索引）。
+  - 新增 `Source/ZeroStrafe/ZeroStrafeInertializer.h`：自研零过冲五次多项式惯性混合器 `FZeroStrafePoseInertializer`（采用 David Bollo / UE5 `Inertialization` 数学模型，零 `AnimBlueprint NodeData` 依赖）。
+  - 新增 `Source/ZeroStrafe/ZeroStrafeGaspDriverAnimInstance.h` / `.cpp`：挂于隐藏 `SKM_UEFN_Mannequin` 的驱动实例，直接调用 UE 5.9 `UPoseSearchLibrary::MotionMatch`、`UE::PoseSearch::FPoseHistory`、`UPoseSearchTrajectoryLibrary::PoseSearchGenerateTransformTrajectory`、`FAnimationRuntime::MirrorPose` 与 Manual 模式 `FAnimNode_OrientationWarping` / `FAnimNode_StrideWarping`（传入有效 `FAnimationUpdateSharedContext`），输出无根漂移全身移动姿态；`LoadDefaultDatabases()` 在编辑器下以非阻塞 `ContinueRequest` 预热 DDC。
+  - `Source/ZeroStrafe/ZeroStrafeCharacter.h` / `.cpp`：新增隐藏无碰撞 `LocomotionDriverMesh`（作为 `GetMesh()` 的 TickPrerequisite）；默认启用 `bOrientRotationToMovement = true` 自由朝向跑动，进入 `IsCombatAimActive()` 时以 `RInterpTo(20.f)` 平滑回正并在 `< 1.5°` 后锁定 `bUseControllerRotationYaw = true`，退出缓冲期后自动恢复自由朝向；新增 `IsFreeOrientMode()` / `GetLocomotionDriverMesh()`。
+  - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.h` / `.cpp`：接入 `FIKRetargetProcessor` 实时重定向 `UEFN_Mannequin -> SK_Lily`（严格保持全骨缩放 `1.0`），无驱动或资产缺失时无缝回退原 8 向/4 向序列；用 `FZeroStrafePoseInertializer` 替代旧线性 Crossfade；上半身持枪分层（`上半身` `0.72` / `上半身2` `0.85` / 其余上身与肩臂手 `1.0`）；新增左右脚（`足首D_L`/`足首D_R`）地面射线 Foot IK（`腰` 下沉 + 双腿 `SolveTwoBoneIK` + 坡面微倾限幅 `25°`）；完整保留 Additive 开火/受击、Aim Pitch、枪口对准、双臂 IK 与 `KawaiiPhysics`。
+  - `Source/ZeroStrafe/ZeroStrafeArenaTests.cpp`：扩充 `ZeroStrafe.Polish.AnimAndTracer` 覆盖 GASP 激活/非空数据库与动画命中、自由朝向跑动偏转、急停左手 IK、战斗切越肩回正、向下目标对齐与缓冲后恢复自由朝向；在 `ZeroStrafe.Arena.Playthrough` `Step == 0` 增加等待 `DriverAnim->HasValidMatch()` 就绪保护（避免首次缓存加载撞上 0.2s 油桶连锁引信窗口）。
+- **实测过程中修复的问题**：
+  1. 首轮 `GaspCopy` 因递归穿过 `PSN_*`/`CHT_*` 膨胀至 839 资产 / 994.25 MB → 清理并改为 1-hop 直接依赖跳过 `Normalization_Sets` 与 `CHT_*`，降至 182 资产 / 195.97 MB。
+  2. 原计划裸实例化 `FAnimNode_Inertialization` / `FAnimNode_MotionMatching` / `FAnimNode_PoseSearchHistoryCollector` 在无 `UAnimBlueprintGeneratedClass` 时触发 `Assertion failed: NodeData [AnimNodeBase.h:826]` → 改为零 `NodeData` 依赖的公开 PoseSearch C++ API 与五次多项式 `FZeroStrafePoseInertializer`。
+  3. `FAnimNode_OrientationWarping::UpdateInternal` 缺 `SharedContext` 触发 `EnsureFailed` → 补成员 `FAnimationUpdateSharedContext`。
+  4. `normalization_set` 残留 `ImportMap` 引用导致 16 条 `PSN_*` `LoadErrors` → 在 `configure` 阶段无条件 `modify() + set_editor_property("normalization_set", None) + save_loaded_asset(db, only_if_is_dirty=False)` 彻底清除；`BeginPlay` 内不可传 `WaitForCompletion`，改为非阻塞 `ContinueRequest`。
+  5. `PitchDown`（`-25°`）实际 `DownMuzzleZ=-0.072`、`ExpZ=-0.094`（误差仅 `0.022` / 1.26°），原断言 `DownMuzzleZ < NeutralMuzzleZ - 0.25f` 未考虑真实准星命中点高度 → 改为 `DownMuzzleZ < NeutralMuzzleZ - 0.15f` 且 `|DownMuzzleZ - ExpDir.Z| <= 0.08f`。
+- **实测命令与结果**：
+  - `ZS_GASP_STAGE=copy`（`Saved/Logs/GaspCopySlim.log`）→ 退出码 `0`，`total_assets=182, total_mb=195.97`。
+  - `ZS_GASP_STAGE=configure`（`Saved/Logs/GaspConfigureFinal.log`）→ 退出码 `0`，`Cleared & resaved normalization_set on 16/16`，`RTG_UEFNToLily saved (chains=8/8, ops=5)`，`PrebuildAllGaspDatabases built=16/16`（合计 12,338 姿态）。
+  - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/tests/build_and_check.ps1 -EngineRoot "G:\Workspace\UE_5.9"` → 退出码 `0`（`Result: Succeeded`，80.3s，0 错误 0 警告）。
+  - `python Scripts/tests/validate_data_tables.py` → 退出码 `0`（`54 checks passed, 0 failed, 0 warnings`）。
+  - `UnrealEditor-Cmd.exe ... -ExecCmds="Automation RunTests ZeroStrafe."`（`Saved/Logs/Anim01Final3.log`）→ 退出码 `0`；`python Scripts/tests/check_ue_logs_and_perf.py Saved/Logs/Anim01Final3.log` → 退出码 `0`，**`RESULT: PASS (6 completed tests, 6 Success, 0 non-Success; project errors=0, warnings=0)`**，`LogZeroStrafe`/`LogMaterial`/`LogKawaiiPhysics`/`LogRenderer` 报错与警告均为 0，`PSN_`/`EnsureFailed` 命中为 `0`。
+  - 关键实测指标：`FreeOrient=1 GaspActive=1 Db=PSD_Dense_Stand_Idles FootIK=(-2.15,-2.15)`；Idle `LeftHandIKAlpha=1.00 GripDist=0.00 cm`；PitchUp `FreeOrient=0 AimPitch=29.8 CombatAim=1.00 UpMuzzleZ=0.511 (neutral=0.121)`；PitchDown `AimPitch=-24.7 DownMuzzleZ=-0.072 (ExpZ=-0.094)`；NormalRun `FreeOrient=1 FreeYawDiff=40.9 MoveW=1.00 CombatAim=0.03 IKAlpha=1.00 GripDist=0.00 StrideSpan=47.4 cm PhaseDelta=0.444 GaspDb=PSD_Extreme_Sparse_Stand_Sprint_Loops GaspAnim=M_Neutral_Transition_Run_to_Sprint_Rfoot`；StopCheck `StopSpeed=0.0 cm/s StopGripDist=0.00 cm`；Fire `FreeOrient=0 CombatYawDiff=0.00 CombatAim=0.99 AimDot=0.997 PeakRecoil=1.67 cm Shots=3 ActiveBeams=2 ActiveStars=19`；`Arena.Playthrough Victory score=5300 t=35.862`。
+  - 隔离核查：`git check-ignore` 确认 `Content/Characters/UEFN_Mannequin/`、`Content/ZeroStrafe/GASP/`、`Content/Misc/SandboxAnimCurveCompressionSettings.uasset` 均被忽略；`git diff --exit-code -- Content/ZeroStrafe/Maps/Lvl_MVPArena.umap Config/DefaultEngine.ini` 退出码 `0`。
+- **未验证项与 GPU 实机复测命令**：
+  - 上述回归在 `-NullRHI` 下执行；GASP 姿态在 Lily 体型上的肉眼自然度、坡道 Foot IK 贴合、自由跑动转瞄准手感与 `KawaiiPhysics` 摆动待用户在 GPU 窗口复测：
+    - `Lvl_MVPArena`：`& 'G:\Workspace\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe' 'O:\VS Code Community\project\Zero-Strafe\ZeroStrafe.uproject' /Game/ZeroStrafe/Maps/Lvl_MVPArena -game -windowed -ResX=1600 -ResY=900`
+    - `Lvl_CyberHub_S01`：`& 'G:\Workspace\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe' 'O:\VS Code Community\project\Zero-Strafe\ZeroStrafe.uproject' /Game/ZeroStrafe/Maps/Lvl_CyberHub_S01 -game -windowed -ResX=1600 -ResY=900`
+- **备注**：按用户指令本轮仅执行 `A-ANIM-01` 施工并写汇报，未做 `A-PLAN-01` 审核与归档（`docs/LOG.md`、`README.md`、`docs/PLAN.md`、`docs/HANDOFF.md`、`RawAssets/ATTRIBUTION.md` 均未改动）。
+
+### 2. `A-POLISH-01` 动作流畅化、星尘弹道修复、射击枪口对准目标与无敌模式（2026-12-27）
 - **改动文件**：
   - `Source/ZeroStrafe/ZeroStrafe.Build.cs`：新增 `"AnimationCore"` 私有依赖以支持 `AnimationCore::SolveTwoBoneIK`。
   - 新增 `Scripts/ue/setup_stardust_vfx_materials.py` 及 `/Game/ZeroStrafe/Materials/VFX/M_Stardust_Beam`、`M_Stardust_Star`：纯 UV 着色器 `Unlit + Additive` 双面材质（无需瞬态贴图，已在 DX12 SM6 完成编译并缓存至 DDC）。
@@ -21,7 +52,7 @@
   - 实测关键指标：`LeftHandIKAlpha=1.00, GripDist=0.00 cm`；抬头 `+30°` 枪口 `Z: 0.042 → 0.523`，低头 `-25°` 枪口 `Z: 0.042 → -0.338`；正常跑动 `CombatAim=0.03, IKAlpha=1.00, 足首D_L StrideSpan=68.7 cm`；无敌模式 `G` 键切换与免疫 50 点伤害通过；射击时 `CombatAim=0.99, AimDot=1.000, PeakRecoil=2.06 cm, Shots=3, ActiveBeams=2, ActiveStars=17`，`0.65s` 后全部回收归零并自动停 Tick。
 - **未验证项**：已按用户指令归档至 `docs/LOG.md`；GPU 实机下星尘弹道的视觉观感与射击对准的肉眼自然度待用户复测反馈，后续若有微调再续记。
 
-### 2. 排查并修复 `Lvl_MVPArena` PIE 严重穿模与暗部死黑（`DBG-001` / `DBG-002`）（2026-12-27）
+### 3. 排查并修复 `Lvl_MVPArena` PIE 严重穿模与暗部死黑（`DBG-001` / `DBG-002`）（2026-12-27）
 - **改动文件**：
   - `docs/DEBUG.md`、`AGENTS.md`、`docs/LOG.md`、`README.md`、`docs/HANDOFF.md`：建立故障排查档案并归档关闭 `DBG-001` 与 `DBG-002`。
   - `Scripts/blender/prepare_lily_pmx.py`：厘米制导出 `SK_Lily.fbx`（`scale_length=0.01`、`FBX_SCALE_ALL`、骨架命名 `Armature`、单根骨 `全ての親`），根除 UE 5.9 Interchange 100× 根骨缩放分裂。
@@ -30,25 +61,34 @@
   - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp`、`Source/ZeroStrafe/ZeroStrafeCharacter.cpp`：增量动作（`Fire`/`HitReact`）改走 `FAnimationRuntime::AccumulateAdditivePose`；`KawaiiPhysics` 改为 `Y_Negative` 并配置头/颈/胸/腰/下身球体与双大腿胶囊碰撞体；挂枪改用 `SetRelativeScale3D(FVector::OneVector)`。
 - **实测结果**：`check_v02_assets.py` 25/25 `PASS`；`validate_data_tables.py` 54/54 `PASS`；`build_and_check.ps1` 编译通过（10.7s）；UE `ZeroStrafe.Arena.Playthrough` & `ZeroStrafe.Combat.Rules` 均 `Success`；PIE 四态回归探查 39/39 `PASS`（全骨与步枪缩放 `1.0`、墙影占比 `46.0% -> 10.2%`、零材质 Usage Flag 与 KawaiiPhysics 告警）；用户真机 GPU PIE 已确认问题解决。
 
-### 3. MVP“点击就玩”全自动化收尾（原生动画/KawaiiPhysics + 自动 WeaponSocket）（2026-12-26）
-- **改动文件**：
-  - `ZeroStrafe.uproject`：修正文件编码为 UTF-8 无 BOM（原 UTF-16 LE BOM `0xFF 0xFE` 触发 UBT 解析报错）。
-  - `Source/ZeroStrafe/ZeroStrafe.Build.cs`：新增 `"AnimGraphRuntime"` 与 `"KawaiiPhysics"` 公共模块依赖。
-  - `Source/ZeroStrafe/ZeroStrafeCharacter.h`：新增 `IsAiming()`、`IsRolling()`、`IsSprinting()` 只读内联查询接口。
-  - 新增 `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.h` / `.cpp`：实现原生 C++ 动画实例 `UZeroStrafeLilyAnimInstance`（8 向跑动 / 4 向瞄准行走 / 跳跃下落 / 翻滚冲刺 / 死亡状态切换 + `上半身` 骨骼掩码叠加开火/换弹/受击动作 + 内置双 `FAnimNode_KawaiiPhysics` 节点自动识别 14 条头发链 `Bone_Hair*` 与 20 条裙摆链 `スカート_*` 并绑定 `OnResetDynamicsRequested`）；提供 `#if WITH_EDITOR` 静态方法 `EnsureWeaponSocketFromAnim`，按 `Lily_MF_Rifle_Idle_ADS` 第 0 帧双腕向量自动计算 `WeaponSocket` 变换并写入 `SK_Lily_Skeleton`。
-  - `Scripts/ue/finalize_mvp_setup.py`：新增 `ensure_weapon_socket()`，并将 `BP_ThirdPersonCharacter` 的 `AnimClass` 切换为 `/Script/ZeroStrafe.ZeroStrafeLilyAnimInstance` 后编译保存。
-- **实测命令与结果**：
-  - `Build.bat ZeroStrafeEditor Win64 Development ...` → 退出码 `0`（`Result: Succeeded`）。
-  - `UnrealEditor-Cmd.exe ... -run=pythonscript -script=.../Scripts/ue/finalize_mvp_setup.py`（`Saved/Logs/MVPFinalizeSocketAndAnim.log`）→ 退出码 `0`；`WeaponSocket` 写入 `手首_R`（`Loc=(-0.06,-4.84,-1.25) Rot=(P=-44.77,Y=-57.93,R=77.01)`）并保存 `SK_Lily_Skeleton`/`SK_Lily`，`BP_ThirdPersonCharacter` 编译保存成功。
-  - `UnrealEditor-Cmd.exe ... -ExecCmds="Automation RunTests ZeroStrafe."`（`Saved/Logs/MVPClickToPlayTest.log`）→ 退出码 `0`；`LilyAnimInstance configured KawaiiPhysics: hair_chains=14 skirt_chains=20`，`ZeroStrafe.Arena.Playthrough`（`Victory score=5300 t=35.894`、命中真实 `WeaponSocket` 断言、0 Warning）与 `ZeroStrafe.Combat.Rules` 均 `Result={Success}`，`LogZeroStrafe: Error` 0 条、`LogKawaiiPhysics` 告警 0 条。
-  - `python Scripts/tests/validate_data_tables.py` → 退出码 `0`（`RESULT: PASS (54 checks passed, 0 failed, 0 warnings)`）。
-- **未验证项**：上述回归在 `-NullRHI` 下执行，实际 GPU 画面中的握枪手部贴合微调、角色面部明暗、KawaiiPhysics 摆动幅度与双 Boss 实机朝向需用户在 UE 编辑器 PIE 中目视确认。
-
 ---
 
 # REPORT from Codex
 
-### 1. C-ENV-01 与 V0.3 赛博城寨 Step 1–4（2026-12-27）
+### 1. C-ANIM-01 与 C-WORLD-01 程序和修复（2026-12-27）
+
+- [站立](../RawAssets/Environments/CyberHub/preview_lily_anim.png) · [跑动](../RawAssets/Environments/CyberHub/preview_lily_run.png) · [开火](../RawAssets/Environments/CyberHub/preview_lily_fire.png) · [公路据点](../RawAssets/Environments/CyberHub/preview_badlands.png)
+- `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp:1004,1039,1205,1304`、同名头文件及 `ZeroStrafeGaspDriverAnimInstance.cpp:611` 使用各自参考根变换，调整持枪前倾、视线、腿部 IK 与头发裙摆重力。修复前 `Saved/Logs/ZSRed.log` 记录跑步头高 6.66 cm，恢复根骨后仍有摆脚过高，二次校正后六态头高 135.31–138.35 cm，直立、膝盖前弯、全骨缩放通过。测试先等 GASP 就绪，避免冷启动采到回退姿势。
+- `ZeroStrafeBossBase.cpp:95` 原本已有跃起位移，补齐空中胶囊高度和半径随模型放大、落地复位。`ZeroStrafeArenaTests.cpp:193,345` 校验跃起中心与高度、骨骼坐标，`ZeroStrafeCombatTests.cpp:19` 使用真实 NiKo 验证 119°/121°、三次交替 ±30° 空枪、2 秒硬直和 4 秒冷却后再次触发。
+- `Config/DefaultEngine.ini:2–3` 默认启动 `Lvl_CyberHub_S01`。`Scripts/ue/build_cyber_hub.py:84,314,413`、`cyber_surfaces.py:106,140`、`import_cyber_kit.py:25` 重建两图、1 km Landscape、四向公路与环路、4 处据点、塔芯材质旋转。使用 Python 按地形散布现有碎石，未创建 PCG 图。去掉试跑区桥底灯池，降低停机坪水面高光。修复 HLSL 保留字 line、标线延伸到岩壁的问题，材质重编 `Saved/Logs/ZSRoad.log` 0 错 0 警告。
+- `RawAssets/Data/DT_EnemyStats.csv:7–8`、`DT_WeaponStats.csv:8–9` 追加低伤害行。`ZeroStrafeHubManager.h/.cpp:105,158`、`ZeroStrafeWaveManager.h/.cpp:109`、`ZeroStrafeEnemyBase.h/.cpp:56,149,216`、`ZeroStrafeGameMode.h/.cpp:76` 接入 40 个巡逻点，54 m 激活、78 m 回收、35 秒冷却。每组 4 近战（7 点 / 1.5 秒）和 1 枪手（单发 4.5 点），独立于波次计数。F 使用整备台，限时台 20 秒清 3 人额外得 250 分。`ZeroStrafeHubTests.cpp:208` 首轮单队采样点在两组交界，移到 245 m 复验刷新、计分、冷却及重生。
+- UE 5.9 `UnrealEditor-Cmd.exe -RenderOffscreen -dx12 -ExecutePythonScript=…/Scripts/ue/build_cyber_hub.py` 生成主图 2448 个 Actor、试跑图 53 个。`-run=ResavePackages -BuildNavigationData` 0 错，仍有 2 条 CrowdManager 初始化警告。`-ExecutePythonScript=…/Scripts/ue/preview_cyber_hub.py` 6 张场景图更新。`-game -RenderOffscreen -dx12 -ZSCapture -ResX=1600 -ResY=900 "-ExecCmds=Automation RunTests ZeroStrafe.Hub.Badlands"` 4 张实机图目检，未逐帧排除穿模。`python Scripts/tests/check_ue_logs_and_perf.py Saved/Logs/ZSShots.log` 1/1 Success，0 项目错误，2 条 `LogRenderer` 的 `[VSM] Non-Nanite Marking Job Queue overflow` 警告，待性能轮验证。`git diff --exit-code -- Content/ZeroStrafe/Maps/Lvl_MVPArena.umap` 退出 0。原两图和预览备份在 `Saved/Backups/BeforeWorld_20261227_213427/`。
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/tests/build_and_check.ps1 -EngineRoot "G:\Workspace\UE_5.9"` 修正 Tanh 拼写、Mesh 遮蔽和指针隐式转 bool 后通过。UE `-NullRHI "-ExecCmds=Automation RunTests ZeroStrafe." "-TestExit=Automation Test Queue Empty"` 及 `python Scripts/tests/check_ue_logs_and_perf.py Saved/Logs/ZSFinal.log` 7/7 Success，项目错误和警告均为 0，两路线各 72/72 导航通过。引擎初始化仍有 13 条 Condition failed 和 TextureGraph 警告，PoseSearch 预热跳过若干次搜索。
+- `python Scripts/tests/validate_data_tables.py --strict-badlands` 85/85，`python Scripts/tests/check_repo_hygiene.py` 10/10，Blender `--background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/tests/check_cyber_kit.py -- --kit all` 310/310。严格 `--python Scripts/tests/check_badlands_assets.py` 退出 1，缺 2 个丧尸及 5 个公路 FBX。按用户分工本会话不建模。当前近战为琥珀色、枪手为青色占位体。待建模会话导入约定路径后重建地图与导航，复验正式资产。3 条音效与 CC0 贴图已本地导入，Git 忽略，未验听。
+
+### 2. C-ENV-02 城寨视觉精修与复查（2026-12-27）
+
+- [中庭](../RawAssets/Environments/CyberHub/preview_s01.png) · [看板与能源核](../RawAssets/Environments/CyberHub/preview_plaza.png) · [停机坪](../RawAssets/Environments/CyberHub/preview_bridge.png) · [扩展口](../RawAssets/Environments/CyberHub/preview_gate.png) · [地下通道](../RawAssets/Environments/CyberHub/preview_tunnel.png) · [试跑区](../RawAssets/Environments/CyberHub/preview_test.png)
+- `Scripts/blender/build_cyber_kit_a.py` 仅对看板放行新材质槽，`build_cyber_kit_b.py` 保持 8 件接口，改为透光框架。`build_cyber_dressing.py` 新增灯槽、街灯、横梁、风管、空调天线、防撞墩线束和停机坪标线。源文件在 `RawAssets/Environments/CyberHub/{KitB,Dressing}`。标线无碰撞。
+- `Scripts/ue/cyber_surfaces.py`、`import_cyber_kit.py` 在 `Content/ZeroStrafe/CyberHub/` 接入世界坐标投影、湿地反射、磨损、法线、降低自发光和 4 个全息图案。使用本地 Poly Haven 的 asphalt_03、blue_metal_plate、concrete_panels，9 张 2K 原图均与清单 SHA256 一致。UE 贴图保存在 Git 忽略的 `Content/ZeroStrafe/Props/Textures_CC0/`，换机需先备齐原图再重新导入。原图目录 `RawAssets/Environments/Textures_CC0/` 尚未追踪，交 Antigravity 处理忽略规则和借物表。
+- `RawAssets/Data/cyber_hub_s01.json`、`Scripts/ue/build_cyber_hub.py` 重建 `Content/ZeroStrafe/Maps/{Lvl_CyberHub_S01,Lvl_CyberKit_Test}.umap` 及导航。修正坡顶护栏开口、桥底支撑、地下背光和雾层。把点光源改为挂在灯罩下的定向聚光灯。首轮发现风管、两盏灯侵入东墙或门框，已裁短管道、避让门框并调整末端布灯。去掉路灯重复金属环，修正看板左右镜像。
+- 实测 Blender `--background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/blender/build_cyber_dressing.py` 7/7 回读通过，`--python Scripts/tests/check_cyber_kit.py -- --kit all` 220/220。另用 `--python-expr` 复验 Kit B 和新增模型，初检把封闭件相邻端面算作重面，按法线复核后无重复同向面。`python -` 按 UE 导入边界和实际拼装坐标检查主图 2075 个、试跑区 46 个包围盒，无体积相交，吸顶灯与上层坡顶护栏对齐。双层桥按桥面和侧边拆分，排除远景与门内屏障，未做全图逐三角形相交测试。
+- UE 命令参数沿用下条 Step 3–4。实测 `UnrealEditor-Cmd.exe -run=pythonscript` 依次执行导入与拼图，均 0 错 0 警告，23 个模型、57 个 UCX、7 个主材质，主图 2273 个 Actor、试跑区 55 个。`-run=ResavePackages -BuildNavigationData` 两图重建并写盘，仍有 2 条 CrowdManager 找不到 RecastNavMesh 的警告。`-RenderOffscreen -dx12 -ExecutePythonScript=…/Scripts/ue/preview_cyber_hub.py` 重载断言主图 61 盏、试跑区 2 盏灯全部挂接，4 个看板实例齐全，6 张 1600 × 900 截图均更新并目检。
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/tests/build_and_check.ps1 -EngineRoot "G:\Workspace\UE_5.9"` 通过，过滤已知 Fab 警告 1 条。`python Scripts/tests/validate_data_tables.py` 54/54。`git diff --exit-code -- Content/ZeroStrafe/Maps/Lvl_MVPArena.umap Config/DefaultEngine.ini` 退出 0。
+- `-NullRHI "-ExecCmds=Automation RunTests ZeroStrafe." "-TestExit=Automation Test Queue Empty"` 及 `python Scripts/tests/check_ue_logs_and_perf.py Saved/Logs/CyberRegression.log` 均退出 0。6/6 Success，信标和登顶各 23/23 条路径完整，KitWalk 三段落脚面 600 cm，竞技场 5300 分。LogZeroStrafe、LogMaterial、LogKawaiiPhysics、LogRenderer 运行期均无错误或警告。引擎初始化前另有 13 条 Condition failed、1 条 TextureGraph 警告。预览日志同样无项目报错和材质缺失警告。
+- 无阻塞。待用户 GPU 实机复核湿地反光与灯光强度，未测帧率、打包或人工全程通关。本轮未更改默认图、角色代码及外部素材忽略规则，未提交推送。
+
+### 3. C-ENV-01 与 V0.3 赛博城寨 Step 1–4（2026-12-27）
 
 按用户授权完成四步。UE 打开 `/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01` 后 Play，靠近目标按 F。三座信标清场后传送到西侧停机坪，也可直接登顶挑战双 Boss。[中庭](../RawAssets/Environments/CyberHub/preview_s01.png) · [能源核](../RawAssets/Environments/CyberHub/preview_plaza.png) · [廊桥](../RawAssets/Environments/CyberHub/preview_bridge.png) · [扩展口](../RawAssets/Environments/CyberHub/preview_gate.png) · [地下](../RawAssets/Environments/CyberHub/preview_tunnel.png) · [试跑区](../RawAssets/Environments/CyberHub/preview_test.png)
 
@@ -91,47 +131,46 @@
   4. `/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01 -NullRHI "-ExecCmds=Automation RunTests ZeroStrafe." "-TestExit=Automation Test Queue Empty" "-LogCmds=LogZeroStrafe Log"`，`CyberRegression.log` 中 6/6 Success，退出 0。原 Arena 5300 分，Combat、Polish 通过。KitWalk 首次按固定胶囊中心高度误判，改测脚下碰撞面后，角色实际走过坡道和两段天桥，三处均为 600.00 cm。Beacons 和 Summit 各有 23/23 完整路径，覆盖 5 屏障开关、F 交互、射击后补弹、回血、增益、两扇捷径门和两条决战路线。两项均核对 50 条语音，Summit 另清空 PIE 语音副本验证静音补给。启动时另有 `LogAutomationTest: Error: Condition failed`，在项目测试启动前出现。
 - 无施工阻塞。VO 由 Git 忽略，换机需保留本地素材或重新导入。战斗回归在交互点间传送并直接施加伤害，未人工全程跑图、试听语音或测帧率。待确认 Kit B 拆分和场景观感。
 
-### 2. C-V02-1 资产挂接、蓝图事件与音效（2026-12-22）
-- **源码**（均在 `Source/ZeroStrafe/`）。`ZeroStrafeCharacter.h/.cpp:55–70,194–205,288–337` 优先将 Rifle 对齐 WeaponSocket 局部 +X，缺插槽保留白模位置。检视中断回到挂接原点。复用 OnShot，新增 OnRollStarted、OnRollEnded、OnReloadStarted、OnHitTaken(AppliedDamage)。出生与翻滚起止广播 OnResetDynamicsRequested，供 ABP_Lily 绑定 ResetDynamics。
-- **资产配置**。原生类由波次管理器生成，软引用统一在 `ZeroStrafeGameMode.h/.cpp:44–72` 的类默认值 ZeroStrafe → Meshes / Audio 配置。未指定模型目录，默认使用 `/Game/ZeroStrafe/Characters/Bosses/SM_PhoebeChibi`、同目录 `SM_PhrolovaChibi` 和 `/Game/ZeroStrafe/Props/SM_Ind_Fac_Container_Drum_Metal_Worn_02`。音效按 SPEC 4.2 使用 `/Game/ZeroStrafe/Audio/` 下 4 个同名资产。InitGame 只预加载已存在的包，未导入时保留几何体并静默跳过音效。
-- **自查**。`ZeroStrafeBossBase.h/.cpp:25–51` 按模型底面对齐胶囊并保留挤压回弹。`ZeroStrafeExplosiveBarrel.h/.cpp:25–44,65` 保留圆柱碰撞，爆炸音效在防重入判定后播放。`ZeroStrafeEnemyBase.cpp:260` 仅狙击实际出膛时播放。玩家实际出膛和爆头分别播放空间音与 2D 提示。`ZeroStrafeArenaTests.cpp:127–151` 增加挂接、默认姿态和开火打断检视的断言。
-- **实测**。`powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/tests/build_and_check.ps1` 退出 0，ZeroStrafeEditor Win64 Development 编译 12/12，994.9 秒，过滤 1 条已知 Fab 警告。`python Scripts/tests/validate_data_tables.py` 退出 0，54/54 通过，0 警告。无失败或阻塞。
-- **移交 Antigravity**。`Get-ChildItem Content/ZeroStrafe -Name` 仅返回 Maps。正式步枪需指定给 Rifle，插槽、动画蓝图、红漆材质和音效需在资产导入后接入。若实际目录不同，请在 GameMode 类默认值改配。未运行 PIE、未验证画面和听感，交 V2-2 至 V2-5 复核。
-
-### 3. M1–M5 收尾复核与移交（2026-12-22）
-- 仅更新汇报，玩法与地图沿用 M1–M5 版本。
-- `build_and_check.ps1 -EngineRoot 'G:\Workspace\UE_5.9'` 退出 0（4.1s，0 编译步，过滤 1 条 Fab 警告）；`validate_data_tables.py` 退出 0（54/54 通过）。
-- **自查并移交 Antigravity 的缺口**：
-  1. **M3 受击范围**：`ZeroStrafeBossBase.cpp:16,54,91–92`、`ZeroStrafeEnemyBase.cpp:28–29`，跃起时仅移缩无碰撞 `Body`，胶囊留在原地。
-  2. **M3 自动化覆盖**：`ZeroStrafeArenaTests.cpp:157–165,203`，NiKo 119°/121° 断言仅证明执行过，无法拦截 119° 误触或 121°/硬直/冷却回归。
-  3. 人工实战通关、双 Boss 血条、画面与旧模板 `BP_ThirdPersonPlayerController` 导入警告待复核。
-
----
-
 # REPORT from dsh
 
-### 1. S5 50 条 TTS 梗语音批量生成脚本（2026-12-22）
+### 1. Round 2 `D-DATA-01` + `D-TEST-02` + `D-ASSET-02`：数据/资产门禁、荒漠贴图与丧尸音效（2026-12-27）
+- **改动文件**：
+  - `Scripts/tests/validate_data_tables.py`：新增可选丧尸行低伤害门禁（`iM_Zombie_Melee` 近战 `DamagePerShot<=10.0`、`iM_Zombie_Shooter` 单发 `<=6.0`、血量 `∈[50,150]`、移速 `∈[250,500]`、关联武器行必须存在）与 `--strict-badlands` 强制存在开关；新增 `cyber_hub_s01.json` 校验（20 个必需字段、`units=m`、`gates>=4`、`beacons=3`、`plots>=2`、`supplies` 非空、各键坐标维度、全部坐标 `∈[-550,550] m`，兼容 `badlands_*` 可选键）。可选丧尸行不强制要求台词条目，原有 5 类敌人规则不变。
+  - `Scripts/tests/check_cyber_kit.py`：新增 `--kit dressing`，`--kit all` 覆盖 23 FBX；Dressing 7 件按实际导出规范校验（底部 Z=0、精确 UCX：Lamp 1/Mast 2/Beam 1/Duct 1/Plant 2/Conduit 3/Helipad 0、6 材质白名单）；Kit A/B 逻辑与计数不变。
+  - 新增 `Scripts/tests/check_badlands_assets.py`（Blender 无头）：校验 5 件 `SM_Badlands_*.fbx`（Pivot/底面 Z=0/非空 UV/合法 `UCX_` 凸包 >=1/300–10,000 面/法线）与 2 件 `SM_Enemy_ImZombie_*.fbx`（Pivot/底面 Z=0/身高 1.55–1.95 m/1,000–12,000 面/非空 UV/法线）；`--allow-missing` 跳过缺失文件，默认严格；支持 `--kit-dir`/`--zombie-dir` 覆盖。
+  - 新增 `Scripts/tests/check_repo_hygiene.py`（纯标准库）：扫描 `git ls-files -z --cached --others --exclude-standard` 的已追踪/待暂存文件，断言无 `.pmx/.vrm/.wav/.mp3`、无版权/忽略目录泄漏、`Textures_CC0` 仅允许 manifest、无单文件 `>25 MB`；校验 `manifest_attribution.json`（complete/errors、CC0 许可、三通道结构、24 文件 bytes/md5/sha256/JPG 头、无未登记本地文件）。
+  - `Scripts/assets/fetch_cc0_pbr.py`：新增 3 套 Poly Haven 2K JPG 贴图 `road_damaged`（破损/风化公路沥青）、`dry_ground_01`（干裂荒漠地表）、`rusty_metal_03`（锈蚀废旧金属板），各含 `Diffuse`/`nor_gl`/`arm`；更新 `RawAssets/Environments/Textures_CC0/` 下 9 个新文件与 `manifest_attribution.json`（总计 8 套 / 24 文件）。
+  - 新增 `Scripts/audio/synth_zombie_sfx.py`（纯标准库 `wave`/`math`/`struct`，确定性随机种子）：合成 `RawAssets/Audio/Export/` 下 `sfx_zombie_growl_01.wav`（低沉嘶吼 1.400 s）、`sfx_zombie_melee_hit.wav`（钝击扑击 0.550 s）、`sfx_zombie_death_01.wav`（倒地消散 1.600 s），输出 48 kHz / 16-bit PCM / 单声道，并用 `wave` 回读校验采样率、位深、格式、时长、峰值与 RMS。
+  - 仅修改 `Scripts/`、贴图目录与 `RawAssets/Audio/Export/sfx_zombie_*.wav`，汇报仅写本区；未改 `.gitignore` 与 `RawAssets/ATTRIBUTION.md`。
+- **实测命令与结果**：
+  - `python Scripts/tests/validate_data_tables.py` → 退出码 `0`，`RESULT: PASS (85 checks passed, 0 failed, 0 warnings)`（54 项基线 + 23 项 hub + 8 项丧尸）；`--strict-badlands` → 退出码 `0`；测试时 Codex 已落盘 `iM_Zombie_Melee`(Damage 7, HP 90, Speed 390) 与 `iM_Zombie_Shooter`(Damage 4.5, HP 100, Speed 370) 全部通过。
+  - 临时副本：新增合规丧尸行 + `--strict-badlands` → 退出码 `0`（`PASS (85 checks passed)`）；近战伤害改为 25 → 退出码 `1`（`DamagePerShot='25' must be > 0 and <= 10`）；缺字段/门少于 4/beacon≠3/plots<2/supplies 空/坐标 600/维度错误 → 均退出码 `1`；带 `badlands_*` 可选键 → 退出码 `0`。
+  - `blender --background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/tests/check_cyber_kit.py -- --kit all` → 退出码 `0`，`RESULT: PASS (310 checks passed, 0 failed)`（Kit A 112 / Kit B 108 / Dressing 90）；Dressing 负向：删除 Lamp FBX → 退出码 `1`（缺文件）；移除 Lamp 的 UCX 重导 → 退出码 `1`（`[FAIL] UCX convex hulls (exact 1): count=0`）。
+  - `blender ... --python Scripts/tests/check_badlands_assets.py -- --allow-missing` → 退出码 `0`，`RESULT: PASS (0 checks passed, 0 failed, 7/7 missing allowed)`；默认严格 → 退出码 `1`（7 个文件缺失）。临时合成合规 5+2 FBX → 退出码 `0`，`RESULT: PASS (75 checks passed, 0 failed)`；非法样本：道具缺 UCX → `count=0`、道具抬高 0.5 m → `min_z=0.5000`、丧尸过高 2.45 m → 身高越界、丧尸法线反转 → `inverted_shells=25`，均退出码 `1`。
+  - `python Scripts/assets/fetch_cc0_pbr.py` → 退出码 `0`，`downloaded=9 skipped=15 errors=0`，`RESULT: PASS (24 files verified, 0 errors, 8 texture sets)`；重跑 → 退出码 `0`，`downloaded=0 skipped=24`。
+  - `python Scripts/audio/synth_zombie_sfx.py` → 退出码 `0`，3/3 通过（growl peak=0.820 rms=0.198；melee_hit peak=0.860 rms=0.207；death peak=0.800 rms=0.158）；独立 `wave` 回读 3 个文件均为 48000 Hz / 16-bit / 1 ch / PCM NONE，帧数 67200 / 26400 / 76800。
+  - `python Scripts/tests/check_repo_hygiene.py` → 退出码 `0`，`RESULT: PASS (10 checks passed, 0 failed)`（8 assets / 24 files bytes/md5/sha256/头一致）；临时 Git 仓库负向：追踪 `bad.wav`、强制追踪 `RawAssets/References/leak.txt`、追踪 26 MB 文件、贴图篡改、未登记本地贴图、manifest `complete=false` → 均退出码 `1` 且命中对应项。
+- **未完成/阻塞项**：无。`RawAssets/Environments/Badlands/Kit` 与 `RawAssets/OriginalModels/ImZombie` 的真实 FBX 尚未产出，`check_badlands_assets.py` 在真实资产落盘后需以默认严格模式重跑。
+- **需确认疑问**：无。
+
+### 2. Round 1 `D-TEST-01` + `D-ASSET-01`：Kit B 门禁、UE 日志/性能体检与 CC0 PBR 贴图拉取（2026-12-27）
+- **改动文件**：
+  - `Scripts/tests/check_cyber_kit.py`：新增 `--kit a|b|all`（默认 `all`）与 `--kit-dir` 覆盖；Kit A 校验逻辑与 112 项计数不变；新增 Kit B 8 FBX 精确 UCX 数量校验（CoreTower 11 / SkyBridge 16 / ExtensionGate 3 / LockScreen 1 / Skyline A/B 0 / HoloBillboard 1 / DataTerminal 1）、ExtensionGate 16×5 m 门洞与三段 UCX 拆分、SkyBridge 两层桥面 Z=0/6 m 踏面及走廊/两端通行、材质白名单兼容 `M_Cyber_HoloScreen`（Kit A 仍 6 槽，Kit B 7 槽）。
+  - 新增 `Scripts/tests/check_ue_logs_and_perf.py`（纯标准库）：支持指定日志路径或扫描 `--log-dir` 下最新 `.log`；输出自动化测试通过/失败明细、引擎初始化耗时、日志时间跨度、运行时段与测试窗口耗时、可选 FPS/帧耗时采样；将 `LogEngine: Initializing Engine...` 之前的引擎自检错误单独统计且不计入项目错误；项目运行期 `LogZeroStrafe`/`LogMaterial`/`LogKawaiiPhysics`/`LogRenderer` 按 Error/Warning 分组；项目错误 >0 或存在非 Success 测试时退出码 1。
+  - 新增 `Scripts/assets/fetch_cc0_pbr.py`（纯标准库 `urllib.request`，自动遵循 `HTTPS_PROXY`/`HTTP_PROXY`）：经 Poly Haven 公开 API 拉取 5 套 2K JPG（Diffuse + nor_gl + ARM）到 `RawAssets/Environments/Textures_CC0/<asset_id>/`，分别为 `asphalt_03`、`blue_metal_plate`、`concrete_panels`、`red_sand`、`rock_face`；支持 `--output-dir`、`--res`、`--retries`；校验 JPG/PNG 文件头、非空大小与 API md5，已存在且匹配时幂等跳过；生成 `RawAssets/Environments/Textures_CC0/manifest_attribution.json`（资产名、URL、CC0 协议、md5 与 SHA-256）。
+- **实测命令与结果**：
+  - `& 'O:\SteamLibrary\steamapps\common\Blender\blender.exe' --background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/tests/check_cyber_kit.py -- --kit all` → 退出码 `0`，`RESULT: PASS (220 checks passed, 0 failed)`（Kit A 112/112，Kit B 108/108）。
+  - 负向用例：临时复制 Kit B 并删除 `SM_Cyber_Prop_HoloBillboard.fbx` → 退出码 `1`，`RESULT: FAIL (95 checks passed, 1 failed)`；用 Blender 删除 `SM_Cyber_Prop_DataTerminal.fbx` 的 UCX 后重导 → 退出码 `1`，`[FAIL] UCX convex hulls (exact 1): count=0`，`RESULT: FAIL (106 checks passed, 1 failed)`。
+  - `python Scripts/tests/check_ue_logs_and_perf.py Saved/Logs/CyberRegression.log` → 退出码 `0`，6/6 自动化测试 Success；项目运行期四类日志 Error/Warning 均为 0；启动前隔离 `LogAutomationTest: Error x13`（首个 line 1793）与 `LogTextureGraph: Warning x1`（line 1792）；引擎初始化 9.31 s、日志跨度 88.913 s、运行时段 82.893 s、测试窗口 73.386 s；日志内无 FPS 记录并明确标注 `none found`。
+  - 合成日志验证：运行期 `LogZeroStrafe: Error` 加 1 个 Fail 测试 → 退出码 `1`（project errors=1、warnings=1、Fail=1）；仅启动前错误且运行期干净 → 退出码 `0`；`--log-dir` 扫描选中较新的 `new.log`；`AvgFPS=61.2` 示例被正确提取。
+  - `python Scripts/assets/fetch_cc0_pbr.py` → 退出码 `0`，下载 15/15 文件、共 43,043,880 bytes，`RESULT: PASS (15 files verified, 0 errors, 5 texture sets)`；第二次运行 15 个文件全部 `[skip]`（md5 匹配），`downloaded=0 skipped=15`，退出码 `0`；独立回读 manifest 中 15 个文件的 SHA-256、字节数与 JPG 文件头全部一致。
+  - 代理失败路径：`HTTPS_PROXY=http://127.0.0.1:9`、`--retries 1` → 退出码 `1`，5 条 `[FAIL] ... GET https://api.polyhaven.com/files/<id> failed ... WinError 10061`，未绕过代理或鉴权，manifest 记录 `complete: false`。
+- **未完成/阻塞项**：无。`RUNBOOK.md` 与 `.gitignore` 按权限归 Antigravity 维护，未改动；`RawAssets/Environments/Textures_CC0/` 目前尚未被 `.gitignore` 忽略，需在 `A-PLAN-01` 中补隔离规则后再提交。
+- **需确认疑问**：Poly Haven 目录没有原生“湿润沥青”贴图，当前选用深色城市沥青 `asphalt_03`，湿润高光交由材质 Roughness/ARM 调节；若必须使用自带水洼的贴图，需要更换素材来源。
+
+### 3. S5 50 条 TTS 梗语音批量生成脚本（2026-12-22）
 - 新增 `Scripts/audio/generate_tts_vo.py`：只读 `RawAssets/Data/v02_tts_manifest.json`，校验清单（50 条、`total_count`、`sample_rate_hz=48000`、`id`/`file_name` 唯一、`rate`/`pitch` 格式）；调用 `edge-tts` 将每条合成 MP3 到临时目录，再由 `ffmpeg` 转为 48 kHz / 16-bit PCM WAV，写临时 WAV 并用 Python `wave` 校验后原子替换到 `RawAssets/Audio/VO/`。支持 `--manifest`、`--output-dir`、`--edge-tts`、`--ffmpeg`、`--retries`。缺 `edge-tts` 或 `ffmpeg` 时退出 `2` 并给出安装命令；单条失败重试后继续其余条目，最终退出 `1`。
 - 实测：`python Scripts/audio/generate_tts_vo.py`（edge-tts 7.4.2 装到临时目录 `%TEMP%\zero_strafe_edge_tts` 并以 `PYTHONPATH` 提供；ffmpeg 8.0.1）→ 退出码 `0`，`RESULT: PASS (50/50 WAV files at 48000 Hz, 16-bit PCM in O:\VS Code Community\project\Zero-Strafe\RawAssets\Audio\VO)`。
 - 独立复核：`RawAssets/Audio/VO/` 的 50 个 WAV 与清单 `file_name` 一一对应（缺失 0 / 多余 0 / 非 WAV 残留 0）；`wave` 全部读回 `48000 Hz / 16-bit / PCM / 1 ch` 且数据长度与帧数一致、非静音（最小峰值 10175）；`ffprobe` 50/50 均为 `pcm_s16le,48000,1,16`；时长 3.336–7.488 s，合计 262.968 s，总大小 25,248,828 bytes。清单 mtime 保持 `17:06:52` 未变。
 - 失败路径：PATH 仅 `C:\Windows\System32`（无 edge-tts/ffmpeg）→ 退出码 `2`，同时报两者缺失并打印 pip / winget 安装命令。首轮发现 edge-tts 会把负值 `--rate`/`--pitch` 误判为选项（清单含 21 条负值）；改为 `--voice=... / --rate=... / --pitch=... / --text=... / --write-media=...` 传参后，用 VO_09/VO_16 子集验证通过（退出码 `0`），再全量重跑通过。
 - 备注：未改 `RawAssets/Data/v02_tts_manifest.json`、`Content/` 与原 MP3；edge-tts 仅装到临时目录，未改全局 Python 环境。无 edge-tts 时后续运行会按设计退出 `2` 并提示 `python -m pip install --user --upgrade edge-tts`。
-
-### 2. S3 V0.2 角色与 Boss FBX 自动校验脚本（2026-12-22）
-- 新增 `Scripts/tests/check_v02_assets.py`（Blender 5.3 headless，纯标准库 + `bpy`；默认校验 `RawAssets/Characters/`，`--assets-root` 可覆盖）。校验项与实测结果：
-  - `RawAssets/Characters/Lily/Export/SK_Lily.fbx`：1 Mesh + 1 Armature（无其他对象）；无刚体/Joint（`rigidbody_world=None`、0 个 rigid_body 对象、0 个约束、0 个其他对象）；34 材质槽（无空槽）；4 套 UV（`UVMap/UV1/UV2/UV3`）；17 个 shape-key blocks（含 Basis，≤30）；1,032 骨、0 个 `*_end` 叶骨；身高 `1.6535 m`（1.60–1.70）、脚底 `min Z=0.0000`（容差 0.01 m）；223,515 三角面。
-  - `RawAssets/Characters/Bosses/Export/SM_PhoebeChibi.fbx`：单 Mesh、无 Armature/其他对象、无骨骼与 Armature 修改器、Icosphere 引用 0；身高 `1.0138 m`（0.90–1.10）、脚底 `min Z=0.0000`；24,742 面、6 材质槽、1 套 UV。
-  - `RawAssets/Characters/Bosses/Export/SM_PhrolovaChibi.fbx`：单 Mesh、无骨骼与 Armature 修改器、Icosphere 引用 0；身高 `0.9737 m`、脚底 `min Z=0.0000`；32,407 面、5 材质槽、1 套 UV。
-- 实测命令：`& 'o:\SteamLibrary\steamapps\common\Blender\blender.exe' --background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/tests/check_v02_assets.py` → 退出码 `0`，`RESULT: PASS (25 checks passed, 0 failed)`。
-- 负向验证：临时根目录缺 Lily/Phrolova 文件，并放入改名 `IcosphereLeak`、脚底 `+0.5 Z`、Z 轴缩放 `0.7` 的 Phoebe FBX → 退出码 `1`，`RESULT: FAIL (4 checks passed, 5 failed)`，命中缺失文件、Icosphere、身高 `0.7096 m`、脚底 `0.5000 m`。
-- 注：S3 依赖的 V2-1 三个 FBX 已由 Antigravity 产出（最终回读 `SK_Lily.fbx` mtime `16:41:13`）；本轮仅新增校验脚本，未改动 Antigravity 的导出文件。
-
-### 3. S4 Pixabay 4 音效转 48 kHz / 16-bit PCM WAV（2026-12-22）
-- 新增 `Scripts/audio/prepare_audio_wav.py`（仅标准库 + 本机解码器检测：`--ffmpeg` → `FFMPEG_PATH` → `PATH` → 可选 `imageio_ffmpeg`）。只读 `RawAssets/Audio/` 原 MP3，输出至 `RawAssets/Audio/Export/`；先写临时 WAV 并用 `wave` 验证 48 kHz / 16-bit / 非空后原子替换；无解码器退出 `2` 并输出安装提示，转换失败退出 `1`。支持 `--ffmpeg`、`--source-dir`、`--output-dir`。
-- 实测 `python Scripts/audio/prepare_audio_wav.py` → 退出码 `0`，`RESULT: PASS (4/4 WAV files at 48000 Hz, 16-bit PCM ...)`；映射与输出：
-  - `dragon-studio-gunshot-372470.mp3` → `sfx_wpn_dania_fire_01.wav`：48000 Hz / 16-bit PCM / 2 ch / 3.082 s（578.0 KiB）
-  - `freesound_community-086230_headshotwav-40654.mp3` → `sfx_hit_headshot_ding.wav`：48000 Hz / 16-bit PCM / 1 ch / 1.008 s（94.6 KiB）
-  - `freesound_community-sniper-rifle-5989.mp3` → `sfx_enemy_awp_fire.wav`：48000 Hz / 16-bit PCM / 2 ch / 2.616 s（490.6 KiB）
-  - `soundreality-explosion-fx-343683.mp3` → `sfx_env_barrel_explode.wav`：48000 Hz / 16-bit PCM / 2 ch / 5.496 s（1030.6 KiB）
-- 独立回读：`ffprobe` 对 4 个 WAV 均返回 `pcm_s16le`、`48000 Hz`、`16 bit`（声道数同源 2/1/2/2）；原始 4 个 MP3 转换前后 SHA-256 一致（未改动）。重复执行脚本退出码 `0`（覆盖同路径输出）。
-- 失败路径：PATH 仅 `C:\Windows\System32`（无 ffmpeg）时退出码 `2`，报 `ERROR: no usable ffmpeg decoder found` 并打印 winget/choco/下载提示；用 4 个伪造 MP3 的临时源目录测试退出码 `1`、`RESULT: FAIL (0/4 converted, 4 failed)`，未留下临时或输出 WAV。

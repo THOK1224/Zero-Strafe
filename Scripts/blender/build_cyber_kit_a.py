@@ -337,8 +337,11 @@ def _check(key, output=OUTPUT, specs=SPECS):
     labels = [name] + [f"UCX_{name}_{i:02}" for i in range(1, count+1)]
     assert sorted(objects.keys()) == labels and all(o.type == 'MESH' for o in objects), name
     mesh = objects[name].data
-    assert mesh.materials and all(m and m.name in {"M_Cyber_"+f[0] for f in FINISHES}
-                                  for m in mesh.materials), name
+    allowed = {"M_Cyber_"+f[0] for f in FINISHES}
+    if key == "Prop_HoloBillboard":
+        allowed.add("M_Cyber_HoloScreen")
+        assert mesh.materials.get("M_Cyber_HoloScreen"), name
+    assert mesh.materials and all(m and m.name in allowed for m in mesh.materials), name
     tris = mesh.loop_triangles
     assert (300 <= len(tris) <= 8000 if count else 0 < len(tris) < 800), (name, len(tris))
     uv = mesh.uv_layers.active.data

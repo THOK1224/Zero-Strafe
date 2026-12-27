@@ -42,7 +42,7 @@ protected:
 		float Due = 0;
 	};
 	TWeakObjectPtr<class AZeroStrafeCharacter> Player;
-	bool SpawnEnemy(FGroup& Group);
+	class AZeroStrafeEnemyBase* SpawnEnemy(FGroup& Group);
 
 private:
 	TArray<FGroup> Groups;

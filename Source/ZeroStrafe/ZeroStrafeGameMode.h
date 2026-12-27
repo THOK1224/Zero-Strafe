@@ -29,6 +29,9 @@ public:
 	TSoftObjectPtr<UStaticMesh> PhrolovaMesh;
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Meshes")
 	TSoftObjectPtr<UStaticMesh> BarrelMesh;
+	TSoftObjectPtr<UStaticMesh> ZombieMeleeMesh, ZombieShooterMesh;
+	TSoftObjectPtr<class UMaterialInterface> MeleeMarker, ShooterMarker;
+	TSoftObjectPtr<class USoundBase> ZombieGrowl, ZombieHit, ZombieDeath;
 
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Audio")
 	TSoftObjectPtr<class USoundBase> RifleFireSound;

@@ -180,3 +180,17 @@
   - `README.md`：按模块补全当前工程现状、Round 2 并行施工清单、终态目标、V0.1–V0.4 阶段路线与最新目录结构。
   - `docs/SPEC.md`：按用户授权大幅细化第 5.3 节与第 6 节，明确 3A 动作栈与 `DBG-003` 根骨 RefPose 硬护栏、CC0 PBR 贴图与城寨空地交互、`1 km × 1 km` 单图荒漠架构、低伤害偏近战 iM 丧尸数值红线与原创建模/音效规格、全套自动化门禁矩阵及 Round 1–4 退出标准。
   - `docs/RUNBOOK.md` & `RawAssets/ATTRIBUTION.md`：补充 `Lvl_CyberHub_S01` 启动、CC0 拉取、GASP 迁移、`check_cyber_kit --kit all` 与 `check_ue_logs_and_perf.py` 命令及最新 `.gitignore` 校验项，同步借物表内资产状态。
+
+## 2026-12-27 — 审核归档 Round 2 程序与脚本成果（Codex `C-ANIM-01`/`C-WORLD-01` + dsh `D-DATA-01`/`D-TEST-02`/`D-ASSET-02`）
+
+- **审核归档 Codex `C-ANIM-01` & `C-WORLD-01`（程序与大地图，建模按分工留待建模会话）**：
+  - **修复 `DBG-003` 与历史战斗缺陷**：`ZeroStrafeLilyAnimInstance.cpp` 与 `ZeroStrafeGaspDriverAnimInstance.cpp` 改用各自参考根变换，6 态头高恢复 `135.31–138.35 cm`、膝盖前弯、全骨缩放 `1.0`；`ZeroStrafeBossBase.cpp` 补齐菲比跃起胶囊随模型同步缩放/复位；`ZeroStrafeCombatTests.cpp` 与 `ZeroStrafeArenaTests.cpp` 补齐真实 NiKo 119°/121° 马枪+硬直+冷却断言及角色骨骼直立断言。
+  - **单图融合与 1 km 荒漠公路**：`Config/DefaultEngine.ini` 将 `GameDefaultMap` 与 `EditorStartupMap` 切换至 `/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01`（`git diff --exit-code -- Content/ZeroStrafe/Maps/Lvl_MVPArena.umap` 验证旧图未改动）；`build_cyber_hub.py` / `cyber_surfaces.py` / `import_cyber_kit.py` 重建 2,448 Actor 主图（1 km Landscape、四向+环形公路、4 处据点、中心塔旋转材质、消除停机坪水洼圆高光与试跑区桥底青色光池，本地导入 8 套 CC0 贴图与 3 条丧尸音效）。
+  - **低伤害偏近战公路 iM 丧尸与空地交互**：`DT_EnemyStats.csv` / `DT_WeaponStats.csv` 新增 `iM_Zombie_Melee`（HP 90 / 伤害 7 / 1.5 s）与 `iM_Zombie_Shooter`（HP 100 / 伤害 4.5）；`ZeroStrafeHubManager` / `WaveManager` / `EnemyBase` / `GameMode` 接入 40 个公路巡逻点（54 m 激活、78 m 回收、35 s 冷却，每组 4 近战 + 1 枪手，当前为几何占位体待建模替换），并启用城内 2 块空地的整备台与限时挑战终端；`ZeroStrafeHubTests.cpp` 新增 `ZeroStrafe.Hub.Badlands`。
+- **审核归档 dsh `D-DATA-01` + `D-TEST-02` + `D-ASSET-02`**：
+  - `Scripts/tests/validate_data_tables.py` 扩展荒漠丧尸低伤害门禁（`--strict-badlands`）与 `cyber_hub_s01.json` 坐标结构校验。
+  - `Scripts/tests/check_cyber_kit.py` 新增 `--kit dressing` 覆盖全部 23 FBX；新增 `Scripts/tests/check_badlands_assets.py`（5 荒漠道具 + 2 原创丧尸门禁，支持 `--allow-missing`）与 `Scripts/tests/check_repo_hygiene.py`（版权/体积/CC0 清单巡检）。
+  - `Scripts/assets/fetch_cc0_pbr.py` 增补 3 套 Poly Haven 2K CC0 PBR（`road_damaged`、`dry_ground_01`、`rusty_metal_03`，总计 8 套 / 24 文件并更新 `manifest_attribution.json`）；新增 `Scripts/audio/synth_zombie_sfx.py` 合成 3 个 `48 kHz / 16-bit PCM` 丧尸 WAV 至 `RawAssets/Audio/Export/`。
+- **Antigravity 独立复测与审图结论**：
+  - `validate_data_tables.py --strict-badlands`：`85/85 PASS`；`check_cyber_kit.py -- --kit all`：`310/310 PASS`；`check_badlands_assets.py -- --allow-missing`：`PASS`；`check_repo_hygiene.py`：`10/10 PASS`；`check_ue_logs_and_perf.py Saved/Logs/ZSFinal.log`：**`7/7 Success`**（项目运行期 0 Error / 0 Warning）；3 个丧尸 WAV 独立 `wave` 校验均为 `48000 Hz / 16-bit / 1ch PCM`。
+  - 独立审图子代理核查 8 张新截图：`DBG-003` 直立与 2 处 `C-ENV-02` 光斑修复均 PASS，正式关闭 `DBG-003`；同时检出次生问题并登记为 `DBG-004`（GASP 下待机/跑动/开火持枪朝向与握姿错位、`OVERCHARGE` 看板字样镜像反转、GPU 离屏日志 2 条 VSM 非 Nanite 队列溢出警告），以及城寨/荒漠场景的体块重复、过渡缝隙与道具密度待建模轮次精修。

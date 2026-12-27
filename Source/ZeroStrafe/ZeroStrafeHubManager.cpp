@@ -2,7 +2,9 @@
 #include "ZeroStrafeHubManager.h"
 #include "ZeroStrafe.h"
 #include "ZeroStrafeCharacter.h"
+#include "ZeroStrafeEnemyBase.h"
 #include "ZeroStrafeGameMode.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
@@ -23,9 +25,10 @@ void AZeroStrafeHubManager::BeginEncounters()
 		if (It->Tags.Num() != 2) continue;
 		const FName Kind = It->Tags[0], Zone = It->Tags[1];
 		if (Kind == "Spawn") Spawns.FindOrAdd(Zone).Add(It->GetActorTransform());
+		else if (Kind == "Patrol") Patrols.AddDefaulted_GetRef().Center = It->GetActorTransform();
 		else if (Kind == "Exit") Exits.Add(Zone, It->GetActorLocation());
 		else if (Kind == "Summit") Summit = It->GetActorLocation();
-		else if (Kind == "Beacon" || Kind == "Shortcut" || Kind == "Supply")
+		else if (Kind == "Beacon" || Kind == "Shortcut" || Kind == "Supply" || Kind == "Range")
 		{
 			Nodes.Add(*It);
 			if (Kind == "Beacon") ++Beacons;
@@ -35,6 +38,7 @@ void AZeroStrafeHubManager::BeginEncounters()
 	{
 		const FName Zone = Node->Tags[1];
 		if (Node->ActorHasTag("Beacon")) bSetupFailed |= Spawns.FindRef(Zone).Num() != 3;
+		if (Node->ActorHasTag("Range")) bSetupFailed |= Spawns.FindRef(Zone).Num() != 3;
 		if (Node->ActorHasTag("Shortcut")) bSetupFailed |= !Exits.Contains(Zone);
 	}
 	bSetupFailed |= Beacons != 3 || Summit.IsZero() || Spawns.FindRef("Roof").Num() != 2;
@@ -48,6 +52,7 @@ void AZeroStrafeHubManager::SetGateLocked(FName Gate, bool bLocked)
 	{
 		if (!It->ActorHasTag("Shield") || !It->ActorHasTag(Gate)) continue;
 		It->SetActorHiddenInGame(!bLocked);
+		It->GetStaticMeshComponent()->SetVisibility(bLocked);
 		It->SetActorEnableCollision(bLocked);
 	}
 }
@@ -64,8 +69,10 @@ ATargetPoint* AZeroStrafeHubManager::Nearby() const
 
 FString AZeroStrafeHubManager::GetPrompt() const
 {
+	if (ActiveZone == "Trial") return FString::Printf(TEXT("Time trial  /  %.1fs  /  %d left"), FMath::Max(0.f,TrialEnd-Elapsed), AliveEnemies+Pending.Num());
 	if (auto* Node = Nearby())
 	{
+		if (Node->ActorHasTag("Range") && ActiveZone.IsNone()) return TEXT("[F] Clear three targets in 20s  /  +250 pts");
 		if (Node->ActorHasTag("Shortcut")) return TEXT("[F] One-way return to plaza");
 		if (Node->ActorHasTag("Supply")) return NextSupply > Elapsed ?
 			FString::Printf(TEXT("Terminal recharging  %.0fs"), NextSupply-Elapsed) :
@@ -93,7 +100,12 @@ bool AZeroStrafeHubManager::Interact()
 	if (!Node) return false;
 	Player->CancelInspection();
 	const FName Zone = Node->Tags[1];
-	if (Node->ActorHasTag("Supply") && Elapsed >= NextSupply)
+	if (Node->ActorHasTag("Range") && ActiveZone.IsNone())
+	{
+		TrialEnd = Elapsed + 20.f;
+		StartFight(Zone, false);
+	}
+	else if (Node->ActorHasTag("Supply") && Elapsed >= NextSupply)
 	{
 		Player->Resupply();
 		if (!Voices.IsEmpty())
@@ -143,8 +155,48 @@ void AZeroStrafeHubManager::StartFight(FName Zone, bool bBosses)
 	}
 }
 
+void AZeroStrafeHubManager::UpdatePatrols()
+{
+	NextPatrolCheck = Elapsed + .25f;
+	const auto* Mode = GetWorld()->GetAuthGameMode<AZeroStrafeGameMode>();
+	for (FPatrol& Patrol : Patrols)
+	{
+		const double Distance = FVector::Dist2D(Player->GetActorLocation(), Patrol.Center.GetLocation());
+		if (!Patrol.Members.IsEmpty())
+		{
+			for (auto Member : Patrol.Members)
+				if (Member.IsValid() && Distance > 7800.) Member->Destroy();
+			Patrol.Members.RemoveAll([](const auto& Member) { return !Member.IsValid(); });
+			if (Patrol.Members.IsEmpty()) Patrol.ReadyAt = Elapsed + 35.f;
+			continue;
+		}
+		if (Distance > 5400. || Elapsed < Patrol.ReadyAt) continue;
+		for (int32 i = 0; i < 5; ++i)
+		{
+			FGroup Group;
+			const FName Id = i == 4 ? "iM_Zombie_Shooter" : "iM_Zombie_Melee";
+			const auto* Row = Mode->Enemies->FindRow<FZeroStrafeEnemyStatsRow>(Id, TEXT("Patrol"));
+			const auto* Gun = Row ? Mode->Weapons->FindRow<FZeroStrafeWeaponStatsRow>(Row->WeaponRowName, TEXT("Patrol")) : nullptr;
+			if (!Gun)
+			{
+				bSetupFailed = true;
+				UE_LOG(LogZeroStrafe, Error, TEXT("Invalid patrol row %s"), *Id.ToString());
+				return;
+			}
+			Group.Row.EnemyRowName = Id;
+			Group.Enemy = *Row;
+			Group.Weapon = *Gun;
+			FTransform Point = Patrol.Center;
+			Point.AddToTranslation(Point.TransformVectorNoScale(FVector((i%2)*340-170, (i-2)*185, 0)));
+			Group.Points.Add(Point);
+			if (auto* Enemy = SpawnEnemy(Group)) Patrol.Members.Add(Enemy);
+		}
+	}
+}
+
 void AZeroStrafeHubManager::UpdateEncounters(float DeltaSeconds)
 {
+	if (Elapsed >= NextPatrolCheck) UpdatePatrols();
 	if (ActiveZone.IsNone())
 	{
 		if (Captured.Num() == 3 || FVector::Dist(Player->GetActorLocation(), Summit) < 480)
@@ -154,17 +206,37 @@ void AZeroStrafeHubManager::UpdateEncounters(float DeltaSeconds)
 		}
 		return;
 	}
+	if (ActiveZone == "Trial" && Elapsed >= TrialEnd)
+	{
+		for (auto Enemy : TrialEnemies) if (Enemy.IsValid()) Enemy->Destroy();
+		TrialEnemies.Reset();
+		Pending.Reset();
+		AliveEnemies = 0;
+		ActiveZone = NAME_None;
+		OnAliveChanged.Broadcast(0);
+		return;
+	}
 	const int32 Before = AliveEnemies;
 	for (int32 i = Pending.Num()-1; i >= 0; --i)
 	{
 		auto& Group = Pending[i];
 		if (Elapsed < Group.Due) continue;
-		if (SpawnEnemy(Group)) Pending.RemoveAtSwap(i);
+		if (auto* Enemy = SpawnEnemy(Group))
+		{
+			if (ActiveZone == "Trial") TrialEnemies.Add(Enemy);
+			Pending.RemoveAtSwap(i);
+		}
 		else Group.Due = Elapsed + .25f;
 	}
 	if (Before != AliveEnemies) OnAliveChanged.Broadcast(AliveEnemies);
 	if (!Pending.IsEmpty() || AliveEnemies) return;
-	if (bFinale)
+	if (ActiveZone == "Trial")
+	{
+		Score += 250;
+		TrialEnemies.Reset();
+		ActiveZone = NAME_None;
+	}
+	else if (bFinale)
 	{
 		bVictory = true;
 		Player->FinishMatch();

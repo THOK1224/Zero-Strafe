@@ -106,7 +106,7 @@ void AZeroStrafeWaveManager::StartWave()
 	UE_LOG(LogZeroStrafe, Log, TEXT("Wave %d start t=%.3f"), WaveIndex, Elapsed);
 }
 
-bool AZeroStrafeWaveManager::SpawnEnemy(FGroup& Group)
+AZeroStrafeEnemyBase* AZeroStrafeWaveManager::SpawnEnemy(FGroup& Group)
 {
 	FTransform Point = Group.Points[Group.Spawned % Group.Points.Num()];
 	// 西侧入口有一个标记点落在坡道下方，按可站立的静态表面抬升。
@@ -121,13 +121,13 @@ bool AZeroStrafeWaveManager::SpawnEnemy(FGroup& Group)
 	UClass* Type = Group.Row.BossFlag ? AZeroStrafeBossBase::StaticClass() : AZeroStrafeEnemyBase::StaticClass();
 	auto* Enemy = GetWorld()->SpawnActorDeferred<AZeroStrafeEnemyBase>(Type, Point, this, nullptr,
 		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding);
-	if (!Enemy) return false;
+	if (!Enemy) return nullptr;
 	Enemy->InitializeEnemy(Group.Row.EnemyRowName, Group.Enemy, Group.Weapon, this, Player.Get());
 	Enemy->FinishSpawning(Point);
 	++Group.Spawned;
-	++AliveEnemies;
+	if (!Enemy->IsPatrol()) ++AliveEnemies;
 	UE_LOG(LogZeroStrafe, Log, TEXT("Spawn %s wave=%d alive=%d t=%.3f"), *Group.Row.EnemyRowName.ToString(), WaveIndex, AliveEnemies, Elapsed);
-	return true;
+	return Enemy;
 }
 
 void AZeroStrafeWaveManager::EnemyKilled(int32 Points)
@@ -171,7 +171,7 @@ void AZeroStrafeWaveManager::UpdateEncounters(float DeltaSeconds)
 		if (Group.Row.WaveIndex != WaveIndex || Group.Spawned >= Group.Row.Count) continue;
 		if (Elapsed >= Group.Due)
 		{
-			const bool bSpawned = SpawnEnemy(Group);
+			const bool bSpawned = SpawnEnemy(Group) != nullptr;
 			Group.Due = Elapsed + (bSpawned ? Group.Row.SpawnIntervalSec : .25f);
 		}
 		bPending |= Group.Spawned < Group.Row.Count;

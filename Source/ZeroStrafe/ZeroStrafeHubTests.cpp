@@ -4,6 +4,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "ZeroStrafeBossBase.h"
 #include "ZeroStrafeCharacter.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
@@ -15,6 +18,7 @@
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "Tests/AutomationCommon.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -118,7 +122,7 @@ namespace
 						*It->Tags[1].ToString(), *P.ToString()), Route && Route->IsValid() && !Route->IsPartial());
 					if (Route && Route->IsValid() && !Route->IsPartial()) ++Routes;
 				}
-				Test->TestEqual(TEXT("Reachable points including all spawn groups"), Routes, 23);
+				Test->TestEqual(TEXT("Reachable points including all spawn groups"), Routes, 72);
 				Test->AddInfo(FString::Printf(TEXT("Sector routes: %d"), Routes));
 				if (Beacons.Num()!=3 || Gates.Num()!=2 || Supply.IsZero() || Summit.IsZero())
 				{
@@ -197,6 +201,164 @@ namespace
 		float WaitUntil = 0;
 		int32 Step = -1, FullMagazine = 0, Sent = 0, Guards = 0, Bosses = 0;
 	};
+}
+
+namespace
+{
+	class FBadlandsRun : public IAutomationLatentCommand
+	{
+	public:
+		explicit FBadlandsRun(FAutomationTestBase* InTest) : Test(InTest) {}
+
+		bool Update() override
+		{
+			if (FPlatformTime::Seconds() - Start > 100)
+			{
+				Test->AddError(FString::Printf(TEXT("Badlands timeout at step %d"),Step));
+				return true;
+			}
+			auto* World = AutomationCommon::GetAnyGameWorld();
+			if (!World || !World->HasBegunPlay() || !World->GetMapName().Contains(TEXT("Lvl_CyberHub_S01"))) return false;
+			auto* PC = UGameplayStatics::GetPlayerController(World,0);
+			auto* Hero = Cast<AZeroStrafeCharacter>(UGameplayStatics::GetPlayerPawn(World,0));
+			auto* Hub = Cast<AZeroStrafeHubManager>(UGameplayStatics::GetActorOfClass(World,AZeroStrafeHubManager::StaticClass()));
+			if (!PC || !Hero || !Hub || World->GetTimeSeconds()<.6f) return false;
+			const float Now = World->GetTimeSeconds();
+			Hero->SetCanBeDamaged(false);
+			if (bCapture && Step < 0)
+			{
+				if (!Camera.IsValid())
+				{
+					Camera = World->SpawnActor<ACameraActor>();
+					Camera->GetCameraComponent()->SetFieldOfView(54.f);
+					PC->SetViewTarget(Camera.Get());
+					Wait = Now + 3;
+				}
+				if (Step == -2) Hero->AddMovementInput(FVector::ForwardVector);
+				if (Step == -1 && !bFiring)
+				{
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftMouseButton, IE_Pressed,1.f));
+					bFiring = true;
+				}
+				const FVector Center = Hero->GetActorLocation();
+				const FVector Offset = Step == -2 ? FVector(155,330,25) : FVector(300,-205,25);
+				Camera->SetActorLocationAndRotation(Center+Offset,(-Offset).Rotation());
+				if (Now < Wait || FScreenshotRequest::IsScreenshotRequested()) return false;
+				Capture(Step == -3 ? TEXT("lily_anim") : Step == -2 ? TEXT("lily_run") : TEXT("lily_fire"));
+				Wait = Now + 1.f;
+				++Step;
+				return false;
+			}
+			if (Now < Wait) return false;
+			if (Step == 0)
+			{
+				if (bCapture) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftMouseButton,IE_Released,0.f));
+				int32 Open = 0;
+				for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+				{
+					if (!It->ActorHasTag("Shield") || It->ActorHasTag("Deep")) continue;
+					Test->TestTrue(TEXT("Open shield"), It->IsHidden() && !It->GetActorEnableCollision());
+					const FVector Dir = It->GetActorLocation().GetSafeNormal2D();
+					const FVector From = Dir*11000 + FVector(0,0,105);
+					const FVector To = Dir*13300 + FVector(0,0,105);
+					Test->TestFalse(TEXT("Capsule can exit"),World->SweepTestByChannel(From,To,FQuat::Identity,ECC_Pawn,
+						Hero->GetCapsuleComponent()->GetCollisionShape()));
+					auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World,From,Dir*39000,Hero);
+					Test->TestTrue(TEXT("Nav through gate to ring road"),Path && Path->IsValid() && !Path->IsPartial());
+					++Open;
+				}
+				Test->TestEqual(TEXT("Open exits"),Open,4);
+				for (TActorIterator<ATargetPoint> It(World); It; ++It)
+				{
+					if (It->ActorHasTag("Armory")) Armory = It->GetActorLocation();
+					if (It->ActorHasTag("Range")) Range = It->GetActorLocation();
+				}
+				Test->TestTrue(TEXT("Armory resupply"),!Armory.IsZero() && Hero->TeleportTo(Armory,FRotator::ZeroRotator)
+					&& Hub->Interact() && Hero->GetBoostUntil()>Now);
+				Test->TestTrue(TEXT("Start trial"),!Range.IsZero() && Hero->TeleportTo(Range,FRotator::ZeroRotator) && Hub->Interact());
+				Wait = Now + 1.8f;
+			}
+			else if (Step == 1)
+			{
+				Test->TestEqual(TEXT("Trial spawned"),Hub->AliveEnemies,3);
+				for (TActorIterator<AZeroStrafeEnemyBase> It(World); It; ++It)
+					UGameplayStatics::ApplyDamage(*It,10000,PC,Hero,nullptr);
+				Wait = Now + .2f;
+			}
+			else if (Step == 2)
+			{
+				Test->TestEqual(TEXT("Trial bonus"),Hub->Score,750);
+				Test->TestEqual(TEXT("Trial does not capture beacon"),Hub->GetBeaconCount(),0);
+				// 245 m 在据点巡逻队范围内，距前一队 60 m，避免重叠刷新区。
+				Test->TestTrue(TEXT("Road arrival"),Hero->TeleportTo(FVector(24500,0,105),FRotator::ZeroRotator));
+				if (bCapture)
+				{
+					const FVector Eye(23750,-740,325);
+					Camera->SetActorLocationAndRotation(Eye,(FVector(26000,350,140)-Eye).Rotation());
+				}
+				Wait = Now + (bCapture ? 1.6f : .6f);
+			}
+			else if (Step == 3 && bCapture)
+			{
+				Capture(TEXT("badlands"));
+				Wait = Now + .25f;
+			}
+			else if (Step <= 4)
+			{
+				int32 Melee = 0, Shooters = 0;
+				for (TActorIterator<AZeroStrafeEnemyBase> It(World); It; ++It)
+				{
+					const bool bClaw = It->GetStats().WeaponRowName=="Enemy_Zombie_Claw";
+					if (bClaw) ++Melee;
+					else if (It->GetStats().WeaponRowName=="Enemy_Zombie_Rifle") ++Shooters;
+					Test->TestTrue(TEXT("Patrol damage"),It->GetAttackDamage()>0 && It->GetAttackDamage()<=(bClaw?10.f:6.f));
+					UGameplayStatics::ApplyDamage(*It,10000,PC,Hero,nullptr);
+				}
+				Test->TestEqual(TEXT("Melee"),Melee,4);
+				Test->TestEqual(TEXT("Shooter"),Shooters,1);
+				Test->TestEqual(TEXT("Patrol score"),Hub->Score,1025);
+				Test->TestEqual(TEXT("No wave debt"),Hub->AliveEnemies,0);
+				Step = 4;
+				Wait = Now + .75f;
+			}
+			else if (Step == 5)
+			{
+				Test->TestNull(TEXT("Respawn cooldown"),UGameplayStatics::GetActorOfClass(World,AZeroStrafeEnemyBase::StaticClass()));
+				Hub->Elapsed += 35.f;
+				Wait = Now + .5f;
+			}
+			else
+			{
+				Test->TestNotNull(TEXT("Patrol respawned"),UGameplayStatics::GetActorOfClass(World,AZeroStrafeEnemyBase::StaticClass()));
+				return true;
+			}
+			++Step;
+			return false;
+		}
+	private:
+		static void Capture(const TCHAR* Name)
+		{
+			const auto Path = FPaths::ProjectDir()/TEXT("RawAssets/Environments/CyberHub")/FString::Printf(TEXT("preview_%s.png"),Name);
+			FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(Path),false,false);
+		}
+		FAutomationTestBase* Test;
+		const double Start = FPlatformTime::Seconds();
+		const bool bCapture = FParse::Param(FCommandLine::Get(),TEXT("ZSCapture"));
+		TWeakObjectPtr<ACameraActor> Camera;
+		FVector Armory = FVector::ZeroVector, Range = FVector::ZeroVector;
+		int32 Step = bCapture ? -3 : 0;
+		bool bFiring = false;
+		float Wait = 0.f;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBadlandsTest, "ZeroStrafe.Hub.Badlands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FBadlandsTest::RunTest(const FString&)
+{
+	if (!AutomationOpenMap(TEXT("/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01"), true)) return false;
+	ADD_LATENT_AUTOMATION_COMMAND(FBadlandsRun(this));
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKitWalkTest, "ZeroStrafe.Hub.KitWalk",

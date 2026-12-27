@@ -1,0 +1,373 @@
+{
+  "complete": true,
+  "generated_at_utc": "2026-12-27T13:36:19+00:00",
+  "generated_by": "Scripts/assets/fetch_cc0_pbr.py",
+  "source": "Poly Haven public API (https://api.polyhaven.com)",
+  "license": "CC0 1.0 Universal (Public Domain Dedication)",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "resolution": "2k",
+  "format": "jpg",
+  "assets": [
+    {
+      "asset_id": "asphalt_03",
+      "name": "Asphalt 03",
+      "coverage": "深色城市沥青路面（湿润高光由材质 Roughness/ARM 调节）",
+      "url": "https://polyhaven.com/a/asphalt_03",
+      "api_url": "https://api.polyhaven.com/files/asphalt_03",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "asphalt_03_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_03/asphalt_03_diff_2k.jpg",
+          "bytes": 3723686,
+          "api_md5": "d7080e625013068e073a799cee3d8deb",
+          "md5": "d7080e625013068e073a799cee3d8deb",
+          "sha256": "12621c0ec24e4dd3c51a2598483b87a5925212b1db125dd5dfcfbd0226a06922"
+        },
+        {
+          "map": "nor_gl",
+          "file": "asphalt_03_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_03/asphalt_03_nor_gl_2k.jpg",
+          "bytes": 4336458,
+          "api_md5": "4bd0ac3bd1067e23edfd8731744bba38",
+          "md5": "4bd0ac3bd1067e23edfd8731744bba38",
+          "sha256": "73416b96bf9524e4dc09f8e16e6b04875e8c90991a44286f36bd87f26415ee5d"
+        },
+        {
+          "map": "arm",
+          "file": "asphalt_03_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_03/asphalt_03_arm_2k.jpg",
+          "bytes": 4591780,
+          "api_md5": "5e51df1c44e23a93ffed8d59e1baf859",
+          "md5": "5e51df1c44e23a93ffed8d59e1baf859",
+          "sha256": "c88a1d6029b893da52a3aa7fe23ca881c904fc90a1ca4b664aa1d1cb5242619f"
+        }
+      ]
+    },
+    {
+      "asset_id": "blue_metal_plate",
+      "name": "Blue Metal Plate",
+      "coverage": "工业深色金属（工业蓝漆钢板，磨损划痕与半光泽）",
+      "url": "https://polyhaven.com/a/blue_metal_plate",
+      "api_url": "https://api.polyhaven.com/files/blue_metal_plate",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "blue_metal_plate_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_diff_2k.jpg",
+          "bytes": 1518621,
+          "api_md5": "6189f7c443f0b7767d3e046f021b5495",
+          "md5": "6189f7c443f0b7767d3e046f021b5495",
+          "sha256": "82855f6297ad07ea7ea4d1c501e6b56ed4c9c758653ca126bda9fd0ebba63c59"
+        },
+        {
+          "map": "nor_gl",
+          "file": "blue_metal_plate_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_nor_gl_2k.jpg",
+          "bytes": 948237,
+          "api_md5": "c460b1b25b5d418218982d8b100822b8",
+          "md5": "c460b1b25b5d418218982d8b100822b8",
+          "sha256": "4cd3069a918cf891295b369b26f47c0a0631c634d0fd1006b6b7412a8f2b3550"
+        },
+        {
+          "map": "arm",
+          "file": "blue_metal_plate_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_arm_2k.jpg",
+          "bytes": 1640935,
+          "api_md5": "d0f422ae772522cc3978f2bf2bbb5902",
+          "md5": "d0f422ae772522cc3978f2bf2bbb5902",
+          "sha256": "64991aa1059eb36d74fb5973dcc55de9153cf277e8f587a5b7939966737a04e4"
+        }
+      ]
+    },
+    {
+      "asset_id": "concrete_panels",
+      "name": "Concrete Panels",
+      "coverage": "墙面混凝土面板（沟槽、接缝、污渍与崩边）",
+      "url": "https://polyhaven.com/a/concrete_panels",
+      "api_url": "https://api.polyhaven.com/files/concrete_panels",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "concrete_panels_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_panels/concrete_panels_diff_2k.jpg",
+          "bytes": 2715372,
+          "api_md5": "339b495f2f22fd1347986bd97e0da7ae",
+          "md5": "339b495f2f22fd1347986bd97e0da7ae",
+          "sha256": "ea71c22070e72e36c4ac46ce327abd8c8f43ca45d72a29eca0dfe999cbf26943"
+        },
+        {
+          "map": "nor_gl",
+          "file": "concrete_panels_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_panels/concrete_panels_nor_gl_2k.jpg",
+          "bytes": 3651729,
+          "api_md5": "b5d91fcca6e85042539b21c05957b5e4",
+          "md5": "b5d91fcca6e85042539b21c05957b5e4",
+          "sha256": "de0375d34766c5018606697d2dee5a0418815c594f899e36b7d5d6fa3124d3ed"
+        },
+        {
+          "map": "arm",
+          "file": "concrete_panels_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_panels/concrete_panels_arm_2k.jpg",
+          "bytes": 1491801,
+          "api_md5": "8ec74585956edb3b8e15a81721708005",
+          "md5": "8ec74585956edb3b8e15a81721708005",
+          "sha256": "d85a4c8b3b8337b5bef06eb079069b41bb1b34384bec13f402f972cd754f0dae"
+        }
+      ]
+    },
+    {
+      "asset_id": "red_sand",
+      "name": "Red Sand",
+      "coverage": "荒漠沙地（红色压实沙地、足迹与轮胎印）",
+      "url": "https://polyhaven.com/a/red_sand",
+      "api_url": "https://api.polyhaven.com/files/red_sand",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "red_sand_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_sand/red_sand_diff_2k.jpg",
+          "bytes": 2284307,
+          "api_md5": "2b3c5fd8aaa0b1cc354ece7f7068cd72",
+          "md5": "2b3c5fd8aaa0b1cc354ece7f7068cd72",
+          "sha256": "edc4db33e3edbb7b2d1dfad6c9f6337046fe11b75e8943c0fec38b86d14280a4"
+        },
+        {
+          "map": "nor_gl",
+          "file": "red_sand_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_sand/red_sand_nor_gl_2k.jpg",
+          "bytes": 4550804,
+          "api_md5": "9cfede9a012e8530c0034ba0d16543d1",
+          "md5": "9cfede9a012e8530c0034ba0d16543d1",
+          "sha256": "45ce515b4f96833d4182b349ab1114a9f50b6a273ebae021fd1eb7a0fa5c5311"
+        },
+        {
+          "map": "arm",
+          "file": "red_sand_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_sand/red_sand_arm_2k.jpg",
+          "bytes": 2864047,
+          "api_md5": "de82c36a45b06292ec645e1dd1d993ad",
+          "md5": "de82c36a45b06292ec645e1dd1d993ad",
+          "sha256": "b156ee8243a855426a97a3e13959b3bdc47857c91e75020259076c0621aa1982"
+        }
+      ]
+    },
+    {
+      "asset_id": "rock_face",
+      "name": "Rock Face",
+      "coverage": "荒漠岩石（Namaqualand 红褐色岩壁、裂隙与风化面）",
+      "url": "https://polyhaven.com/a/rock_face",
+      "api_url": "https://api.polyhaven.com/files/rock_face",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "rock_face_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_diff_2k.jpg",
+          "bytes": 2971109,
+          "api_md5": "e3964bcefad9a2a758263b077b47ed64",
+          "md5": "e3964bcefad9a2a758263b077b47ed64",
+          "sha256": "b989c832327538a9e546cca359417acb9a657d041f300407e8398daaf743f5bc"
+        },
+        {
+          "map": "nor_gl",
+          "file": "rock_face_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_nor_gl_2k.jpg",
+          "bytes": 4158538,
+          "api_md5": "75d644e0c6a9d2534cafe783602d6c41",
+          "md5": "75d644e0c6a9d2534cafe783602d6c41",
+          "sha256": "352b87db2502d54487b0ed8abdfb621fae2abf7d360a281b419f567346178cf0"
+        },
+        {
+          "map": "arm",
+          "file": "rock_face_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_arm_2k.jpg",
+          "bytes": 1596456,
+          "api_md5": "169daa0110fe6ca7eda61f7d4be9e88e",
+          "md5": "169daa0110fe6ca7eda61f7d4be9e88e",
+          "sha256": "7cb37a227ba58b0048289a9032e386656d10190cdf89d90e57625b3ef75a8c7a"
+        }
+      ]
+    },
+    {
+      "asset_id": "road_damaged",
+      "name": "Road Damaged",
+      "coverage": "破损/风化公路沥青（坑洼、裂缝、起砂与剥落）",
+      "url": "https://polyhaven.com/a/road_damaged",
+      "api_url": "https://api.polyhaven.com/files/road_damaged",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "road_damaged_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/road_damaged/road_damaged_diff_2k.jpg",
+          "bytes": 3590993,
+          "api_md5": "3a4dd0a783f4e3dd7f10462132279e33",
+          "md5": "3a4dd0a783f4e3dd7f10462132279e33",
+          "sha256": "07e5d5424365d512a297a0610cb53d1a4ab0b66b1accfd027076baa570b72dd3"
+        },
+        {
+          "map": "nor_gl",
+          "file": "road_damaged_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/road_damaged/road_damaged_nor_gl_2k.jpg",
+          "bytes": 3867036,
+          "api_md5": "7b50f7492091f370a35da27bd79cc1a1",
+          "md5": "7b50f7492091f370a35da27bd79cc1a1",
+          "sha256": "78fa83e74f9f6de92eeb7badeb05aac470e88b5bb75f58da2e7a9ca54cfb80cb"
+        },
+        {
+          "map": "arm",
+          "file": "road_damaged_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/road_damaged/road_damaged_arm_2k.jpg",
+          "bytes": 3299640,
+          "api_md5": "b192f3b33c8fa71db76ed4b7a550c8bd",
+          "md5": "b192f3b33c8fa71db76ed4b7a550c8bd",
+          "sha256": "8fb977ce2e6d07542864c861a1c06d8a132b3828152d60b98558432e06ac2068"
+        }
+      ]
+    },
+    {
+      "asset_id": "dry_ground_01",
+      "name": "Dry Ground 01",
+      "coverage": "干裂荒漠地表（板结龟裂土与干沙）",
+      "url": "https://polyhaven.com/a/dry_ground_01",
+      "api_url": "https://api.polyhaven.com/files/dry_ground_01",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "dry_ground_01_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dry_ground_01/dry_ground_01_diff_2k.jpg",
+          "bytes": 2541635,
+          "api_md5": "53e674dc3212a1313eea8a7254e23650",
+          "md5": "53e674dc3212a1313eea8a7254e23650",
+          "sha256": "b6b601e75ba68d91ea1b09af87e95f186d15d8210e4f14692f9b20d2e21d437b"
+        },
+        {
+          "map": "nor_gl",
+          "file": "dry_ground_01_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dry_ground_01/dry_ground_01_nor_gl_2k.jpg",
+          "bytes": 1080854,
+          "api_md5": "e858292013690e440ef0af30c020bb46",
+          "md5": "e858292013690e440ef0af30c020bb46",
+          "sha256": "ffb7d63a0d93ff7fa352a2b9340ce5d3e29156435634dfe75e7647a99fee9fa8"
+        },
+        {
+          "map": "arm",
+          "file": "dry_ground_01_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dry_ground_01/dry_ground_01_arm_2k.jpg",
+          "bytes": 792305,
+          "api_md5": "048a4413e64b9fc2e666476d8e449d40",
+          "md5": "048a4413e64b9fc2e666476d8e449d40",
+          "sha256": "130c3bb69015d1fd6d0ab2da160209b3a95c3dbc072f2cb12b8e88188c174120"
+        }
+      ]
+    },
+    {
+      "asset_id": "rusty_metal_03",
+      "name": "Rusty Metal 03",
+      "coverage": "锈蚀废旧金属板（氧化锈斑、腐蚀与磨损）",
+      "url": "https://polyhaven.com/a/rusty_metal_03",
+      "api_url": "https://api.polyhaven.com/files/rusty_metal_03",
+      "license": "CC0 1.0 Universal (Public Domain Dedication)",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "resolution": "2k",
+      "format": "jpg",
+      "map_channels": {
+        "Diffuse": "BaseColor (sRGB)",
+        "nor_gl": "Normal, OpenGL (+Y)",
+        "arm": "AO (R) / Roughness (G) / Metallic (B), linear"
+      },
+      "files": [
+        {
+          "map": "Diffuse",
+          "file": "rusty_metal_03_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_03/rusty_metal_03_diff_2k.jpg",
+          "bytes": 2860689,
+          "api_md5": "e5ec75885884f9440a14eae579035c9f",
+          "md5": "e5ec75885884f9440a14eae579035c9f",
+          "sha256": "7bd898b6218ab9fb9ddbe07fa7706efb761552252f3e0dc78798b03fef2b2fa2"
+        },
+        {
+          "map": "nor_gl",
+          "file": "rusty_metal_03_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_03/rusty_metal_03_nor_gl_2k.jpg",
+          "bytes": 2697389,
+          "api_md5": "666ddf31a9f71b9491f57742e2e2320b",
+          "md5": "666ddf31a9f71b9491f57742e2e2320b",
+          "sha256": "3b4074ac7b6d9c489abcafd2dababfeedd9dc4b8d2d1156d48de4aee3f186543"
+        },
+        {
+          "map": "arm",
+          "file": "rusty_metal_03_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_03/rusty_metal_03_arm_2k.jpg",
+          "bytes": 2197256,
+          "api_md5": "7de5edac036faf884ab6ccf6be440c51",
+          "md5": "7de5edac036faf884ab6ccf6be440c51",
+          "sha256": "56de7c23d6a02bab548a70784ad1542680f978c294904350994f43c626a59a01"
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

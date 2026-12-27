@@ -27,7 +27,12 @@ public:
 	int32 GetPendingWhiffs() const { return Whiffs; }
 	bool IsWhiffStunned(float Now) const { return Now < StunnedUntil; }
 	bool IsWhiffOnCooldown(float Now) const { return Now < WhiffReady; }
+#if WITH_DEV_AUTOMATION_TESTS
+	FVector LastMissDirection = FVector::ZeroVector;
+#endif
 	float GetHealth() const { return Health; }
+	bool IsPatrol() const { return bMelee || bShooter; }
+	float GetAttackDamage() const { return Weapon.DamagePerShot; }
 	const FZeroStrafeEnemyStatsRow& GetStats() const { return Stats; }
 
 protected:
@@ -56,6 +61,9 @@ private:
 	float LockStart = -1;
 	FVector LockedDirection = FVector::ZeroVector;
 	bool bClutch = false;
+	bool bMelee = false, bShooter = false;
+	FVector PatrolOrigin, RestScale;
+	float Lunge = 0.f;
 	void AliveChanged(int32 Count);
 	void Sniper(float Now, const FVector& Aim, bool bVisible);
 	void Shoot(FVector Direction, bool bMiss);

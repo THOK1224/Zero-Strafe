@@ -6,22 +6,22 @@
 
 ## HANDOFF: Antigravity
 
-1. **当前进度**：已完成 `.gitignore` CC0 贴图隔离、Round 2 扩容派单（Codex 3 项 + dsh 3 项，零文件重叠）及 V0.4 核心文档升版（`README.md`、`docs/SPEC.md`、`docs/RUNBOOK.md`、`docs/LOG.md`、`RawAssets/ATTRIBUTION.md`），并将文档、`.gitignore` 与独立日志体检脚本同步至远端 `main`。
-2. **分工边界**：本轮仅由 Codex 与 dsh 施工；因 Codex/dsh 已在同一工作区原位修改 Round 1 源码/脚本，未将半途改动混推远端，保持远端 `main` 独立可编译。
-3. **待收口项**：待 Codex 与 dsh 完工汇报后，统一审图（`preview_lily_anim.png`、`preview_im_zombie.png`、`preview_badlands_kit.png`、`preview_badlands.png`）、复核 7/7 UE 回归与 `check_repo_hygiene.py`，关闭 `DBG-003` 并将完整 Round 1+2 代码与资产一次性归档推送至 `origin/main`。
+1. **当前进度**：已完成 Round 2 程序线（Codex `C-ANIM-01` + `C-WORLD-01`）与门禁/素材线（dsh `D-DATA-01` + `D-TEST-02` + `D-ASSET-02`）独立复测、8 张截图视觉审图、文档归档（关闭 `DBG-003`，新立 `DBG-004`）及全量推送至 GitHub `main`。
+2. **已知缺口**：按分工 `C-MODEL-01`（2 款原创丧尸 + 5 件荒漠公路道具）留待建模会话执行；审图另检出 `DBG-004`（GASP 持枪朝向/握姿错位、`OVERCHARGE` 看板镜像反转、GPU 离屏 2 条 VSM 队列警告）及城寨/荒漠场景视觉密度与过渡精修需求。
+3. **下一步**：先与用户对齐下一阶段场景打磨的核心目标，再为 Codex（建模主力，必要时另配程序修 `DBG-004`）下发派单；dsh 当前门禁与素材脚本已基本配齐，按需评估是否派工。
 
 ---
 
 ## HANDOFF: Codex
 
-1. **`C-ANIM-01`（P0 优先）**：修复 [docs/DEBUG.md](DEBUG.md) `DBG-003`（恢复根骨 `[0] 全ての親` RefPose 旋转，五态直立验证 + 动作微调 + `preview_lily_anim.png`），顺手修复菲比跃起胶囊同步、补强 NiKo 119°/121° 测试断言与 `C-ENV-02` 2 处小光斑。
-2. **`C-MODEL-01`（Blender 原创建模）**：产出 `SM_Enemy_ImZombie_{Melee,Shooter}.fbx`（`RawAssets/OriginalModels/ImZombie/`）与 5 件荒漠公路道具 `SM_Badlands_*.fbx`（`RawAssets/Environments/Badlands/Kit/`）及两张预览图，导入 `Content/ZeroStrafe/Badlands/`。
-3. **`C-WORLD-01`（Round 2 大地图与玩法）**：将 `Lvl_CyberHub_S01` 设为唯一默认启动主地图（保留 `Lvl_MVPArena` 作后台回归），敞开 4 座 16 m 城门外扩 `1 km × 1 km` 荒漠/公路/废墟据点，接入低伤害偏近战混编公路 iM 丧尸（含原创模型）、能源核旋转动效与 2 块空地交互设施，补全 `ZeroStrafe.Hub.Badlands` 回归（7/7 Success）与 `preview_badlands.png`。
+1. **已验收归档**：`C-ANIM-01`（`DBG-003` 根骨修复与 6 态直立、菲比跃起胶囊、NiKo 断言、2 处小光斑）与 `C-WORLD-01`（`Lvl_CyberHub_S01` 默认启动、1 km 荒漠与公路据点、40 巡逻点低伤害混编丧尸、2 块空地交互、7/7 回归）均已归档推送 `main`。
+2. **待建模任务**：`C-MODEL-01`（`SM_Enemy_ImZombie_{Melee,Shooter}.fbx` + 5 件 `SM_Badlands_*.fbx`）及下一阶段城寨/荒漠场景重点打磨建模，待用户确认场景核心目标后统一派单。
+3. **待修程序问题**：`DBG-004`（GASP 下待机/跑动/开火持枪朝向与握姿错位、`OVERCHARGE` 镜像反转）已登记于 [docs/DEBUG.md](DEBUG.md)，待排期收口。
 
 ---
 
 ## HANDOFF: dsh
 
-1. **`D-DATA-01`**：扩展 `Scripts/tests/validate_data_tables.py` 支持可选荒漠丧尸低伤害门禁（`--strict-badlands`）与 `RawAssets/Data/cyber_hub_s01.json` 合法性校验。
-2. **`D-TEST-02`**：扩展 `Scripts/tests/check_cyber_kit.py` 覆盖 `Dressing` 7 件（全 23 FBX），新增 `Scripts/tests/check_badlands_assets.py`（5 公路道具 + 2 原创丧尸门禁）与 `Scripts/tests/check_repo_hygiene.py`（版权/体积/清单巡检）。
-3. **`D-ASSET-02`**：扩展 `Scripts/assets/fetch_cc0_pbr.py` 补拉 3 套荒漠/废墟 Poly Haven 2K CC0 PBR 贴图（总 8 套/24 文件），新增 `Scripts/audio/synth_zombie_sfx.py` 合成 3 个 48 kHz 丧尸基础战斗音效 WAV；仅写 [docs/REPORT.md](REPORT.md) 自身区域。
+1. **已验收归档**：`D-DATA-01`（`validate_data_tables.py` 85/85 PASS）、`D-TEST-02`（`check_cyber_kit.py` 310/310、`check_badlands_assets.py`、`check_repo_hygiene.py` 10/10）与 `D-ASSET-02`（8 套 / 24 文件 Poly Haven CC0 PBR + 3 个 48 kHz 丧尸合成音效）全部验收归档推送 `main`。
+2. **当前状态**：待命；核心门禁与素材拉取脚本已完备，下一轮若无新增校验或额外 CC0/音效需求可暂不派工。
+3. **规则提醒**：后续有任务时仅修改约定脚本/素材目录，汇报仅写 [docs/REPORT.md](REPORT.md) 自身区域。

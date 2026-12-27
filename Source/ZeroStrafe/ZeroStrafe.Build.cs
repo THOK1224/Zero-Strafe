@@ -20,7 +20,14 @@ public class ZeroStrafe : ModuleRules
 			"Slate",
 			"SlateCore",
 			"AnimGraphRuntime",
-			"KawaiiPhysics"
+			"KawaiiPhysics",
+			"PoseSearch",
+			"BlendStack",
+			"AnimationWarpingRuntime",
+			"AnimationLocomotionLibraryRuntime",
+			"Chooser",
+			"MotionWarping",
+			"IKRig"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] {

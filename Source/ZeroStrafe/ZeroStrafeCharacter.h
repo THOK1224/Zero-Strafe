@@ -84,9 +84,11 @@ public:
 	bool IsSprinting() const { return bSprinting; }
 	bool IsReloading() const { return Magazine.ReloadUntil > 0.0; }
 	bool IsCombatAimActive() const;
+	bool IsFreeOrientMode() const { return bFreeOrientActive; }
 	float GetAimPitchDeg() const;
 	FVector GetAimTargetWorld() const { return AimTargetWorld; }
 	UZeroStrafeStardustTracerComponent* GetStardustTracer() const { return StardustTracer; }
+	USkeletalMeshComponent* GetLocomotionDriverMesh() const { return LocomotionDriverMesh; }
 	void FinishMatch();
 	/** 终端补给，恢复生命和弹药并短时增加伤害。 */
 	void Resupply();
@@ -124,6 +126,8 @@ private:
 	TObjectPtr<class UStaticMeshComponent> Rifle;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<UZeroStrafeStardustTracerComponent> StardustTracer;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Animation", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<USkeletalMeshComponent> LocomotionDriverMesh;
 	FVector RifleRestLocation = FVector(56, 28, 37);
 	FZeroStrafeWeaponStatsRow Weapon;
 	ZeroStrafe::FMagazine Magazine;
@@ -142,6 +146,9 @@ private:
 	bool bFiring = false;
 	bool bFinished = false;
 	bool bGodMode = false;
+	bool bFreeOrientActive = true;
+	void InitLocomotionDriver();
+	void UpdateCharacterOrientation(float DeltaSeconds);
 	void UpdateAimTargetWorld();
 	void StartSprint();
 	void StopSprint();
