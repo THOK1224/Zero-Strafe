@@ -3,6 +3,7 @@
 #include "ZeroStrafeCharacter.h"
 #include "ZeroStrafeEnemyBase.h"
 #include "ZeroStrafeWaveManager.h"
+#include "ZeroStrafeHubManager.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -30,7 +31,9 @@ void AZeroStrafeHUD::DrawHUD()
 		return;
 	}
 	DrawRect(Dark, 20, 20, 245, 68);
-	DrawText(FString::Printf(TEXT("WAVE %d    ALIVE %d"), Waves->WaveIndex, Waves->AliveEnemies), White, 34, 27, nullptr, 1.5f);
+	const auto* Hub = Cast<AZeroStrafeHubManager>(Waves.Get());
+	DrawText(Hub ? FString::Printf(TEXT("BEACONS  %d / 3"), Hub->GetBeaconCount()) :
+		FString::Printf(TEXT("WAVE %d    ALIVE %d"), Waves->WaveIndex, Waves->AliveEnemies), White, 34, 27, nullptr, 1.5f);
 	DrawText(FString::Printf(TEXT("SCORE %d     %.1fs"), Waves->Score, Waves->Elapsed), Blue, 34, 55, nullptr, 1.2f);
 	if (Hero->IsFinished())
 	{
@@ -42,13 +45,23 @@ void AZeroStrafeHUD::DrawHUD()
 	}
 
 	const auto& Ammo = Hero->GetMagazine();
-	DrawRect(Dark, 20, 2 * Y - 92, 325, 68);
-	DrawText(FString::Printf(TEXT("HP %.0f    %02d / %d"), Hero->GetHealth(), Ammo.Loaded, Ammo.Reserve),
-		White, 34, 2 * Y - 85, nullptr, 1.7f);
+	if (Hub)
+	{
+		DrawText(Hub->GetPrompt(), Blue, 32, 99, nullptr, 1.15f);
+		const float Boost = Hero->GetBoostUntil() - GetWorld()->GetTimeSeconds();
+		if (Boost > 0) DrawText(FString::Printf(TEXT("+25%% damage  %.1fs"), Boost), Gold, 32, 125, nullptr, 1.2f);
+	}
+	DrawRect(Dark, 20, 2 * Y - 92, 380, 68);
+	const FString HpLine = Hero->IsGodMode()
+		? FString::Printf(TEXT("HP %.0f [GOD]  %02d / %d"), Hero->GetHealth(), Ammo.Loaded, Ammo.Reserve)
+		: FString::Printf(TEXT("HP %.0f    %02d / %d"), Hero->GetHealth(), Ammo.Loaded, Ammo.Reserve);
+	DrawText(HpLine, Hero->IsGodMode() ? Blue : White, 34, 2 * Y - 85, nullptr, 1.65f);
 	const FString Status = Ammo.ReloadUntil ? FString::Printf(TEXT("Reloading  %.1fs"), Ammo.ReloadUntil - GetWorld()->GetTimeSeconds()) :
-		!Ammo.Reserve ? TEXT("No reserve ammo") : Hero->IsInvulnerable() ? TEXT("Dodge") :
-		Hero->IsInspecting() ? TEXT("Inspect") : TEXT("Ctrl Dodge   R Reload   F Inspect");
-	DrawText(Status, Gold, 34, 2 * Y - 55, nullptr, 1.1f);
+		!Ammo.Reserve ? TEXT("No reserve ammo") : Hero->IsGodMode() ? TEXT("GOD MODE ON   [G] Toggle") :
+		Hero->IsInvulnerable() ? TEXT("Dodge") : Hero->IsInspecting() ? TEXT("Inspect") :
+		Hub ? TEXT("Ctrl Dodge   R Reload   F Use/Inspect   G God") :
+		TEXT("Ctrl Dodge   R Reload   F Inspect   G God");
+	DrawText(Status, Hero->IsGodMode() ? Blue : Gold, 34, 2 * Y - 55, nullptr, 1.1f);
 	if (Waves->Countdown >= 0)
 	{
 		DrawText(FString::Printf(TEXT("Wave clear  %.1fs"), Waves->Countdown), White, X - 100, Y - 90, nullptr, 1.6f);

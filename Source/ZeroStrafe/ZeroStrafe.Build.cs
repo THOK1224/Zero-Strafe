@@ -23,7 +23,10 @@ public class ZeroStrafe : ModuleRules
 			"KawaiiPhysics"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.AddRange(new string[] {
+			"NavigationSystem",
+			"AnimationCore"
+		});
 
 		PublicIncludePaths.AddRange(new string[] {
 			"ZeroStrafe"

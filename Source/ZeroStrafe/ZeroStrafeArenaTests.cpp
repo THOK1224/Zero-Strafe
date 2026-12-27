@@ -2,10 +2,13 @@
 #include "ZeroStrafeWaveManager.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "ZeroStrafe.h"
 #include "ZeroStrafeCharacter.h"
 #include "ZeroStrafeBossBase.h"
 #include "ZeroStrafeExplosiveBarrel.h"
 #include "ZeroStrafeHUD.h"
+#include "ZeroStrafeLilyAnimInstance.h"
+#include "ZeroStrafeStardustTracer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -284,6 +287,225 @@ bool FZeroStrafeArenaTest::RunTest(const FString& Parameters)
 {
 	if (!AutomationOpenMap(TEXT("/Game/ZeroStrafe/Maps/Lvl_MVPArena"), true)) return false;
 	ADD_LATENT_AUTOMATION_COMMAND(FArenaRun(this));
+	return true;
+}
+
+namespace
+{
+	class FPolishAnimAndTracerRun : public IAutomationLatentCommand
+	{
+	public:
+		explicit FPolishAnimAndTracerRun(FAutomationTestBase* InTest) : Test(InTest) {}
+
+		bool Update() override
+		{
+			if (FPlatformTime::Seconds() - Start > 60.0)
+			{
+				Test->AddError(FString::Printf(TEXT("Polish test timeout at step %d"), Step));
+				return true;
+			}
+			UWorld* World = AutomationCommon::GetAnyGameWorld();
+			if (!World || !World->HasBegunPlay() || !World->GetMapName().Contains(TEXT("Lvl_MVPArena"))) return false;
+			auto* Hero = Cast<AZeroStrafeCharacter>(UGameplayStatics::GetPlayerPawn(World, 0));
+			auto* PC = UGameplayStatics::GetPlayerController(World, 0);
+			if (!Hero || !PC || !PC->PlayerInput || !Hero->GetMesh()) return false;
+			auto* Anim = Cast<UZeroStrafeLilyAnimInstance>(Hero->GetMesh()->GetAnimInstance());
+			auto* Tracer = Hero->GetStardustTracer();
+			if (!Anim || !Tracer)
+			{
+				Test->AddError(TEXT("Missing LilyAnimInstance or StardustTracer"));
+				return true;
+			}
+
+			Hero->SetCanBeDamaged(false);
+			Hero->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+
+			const float Now = World->GetTimeSeconds();
+			auto Key = [PC](FKey Button, bool Press)
+			{
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Press ? IE_Pressed : IE_Released, Press ? 1.f : 0.f));
+			};
+			auto MuzzleDirWorld = [Hero]() -> FVector
+			{
+				const FTransform SockTM = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_World);
+				return SockTM.GetUnitAxis(EAxis::X).GetSafeNormal();
+			};
+
+			if (Step == 0)
+			{
+				if (Now < 0.25f) return false;
+				PC->SetControlRotation(FRotator(0.f, 0.f, 0.f));
+				WaitUntil = Now + 0.25f;
+				++Step;
+				return false;
+			}
+			if (Step == 1)
+			{
+				if (Now < WaitUntil) return false;
+				NeutralMuzzleZ = MuzzleDirWorld().Z;
+				// 核查左手护木 IK 贴合距离（WeaponSocket 局部护木点 (25, -1.5, 1.5) vs 手首_L）
+				const FTransform SockCS = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_Component);
+				const FVector ForegripCS = SockCS.TransformPosition(FVector(25.0f, -1.5f, 1.5f));
+				const FVector LeftHandCS = Hero->GetMesh()->GetBoneTransform(TEXT("手首_L"), RTS_Component).GetLocation();
+				const float GripDist = FVector::Dist(ForegripCS, LeftHandCS);
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish IK check: LeftHandIKAlpha=%.2f GripDist=%.2f cm NeutralMuzzleZ=%.3f"),
+					Anim->GetLeftHandIKAlpha(), GripDist, NeutralMuzzleZ);
+				Test->TestTrue(TEXT("LeftHandIK active in idle"), Anim->GetLeftHandIKAlpha() > 0.75f);
+				Test->TestTrue(TEXT("Left hand reaches rifle foregrip (<= 4cm)"), GripDist <= 4.0f);
+
+				// 抬头 +30 度并按住右键进入 CombatAim，检验枪口实时上仰对准目标
+				Key(EKeys::RightMouseButton, true);
+				PC->SetControlRotation(FRotator(30.f, 0.f, 0.f));
+				WaitUntil = Now + 0.30f;
+				++Step;
+				return false;
+			}
+			if (Step == 2)
+			{
+				if (Now < WaitUntil) return false;
+				const float UpMuzzleZ = MuzzleDirWorld().Z;
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish PitchUp: AimPitch=%.1f CombatAim=%.2f UpMuzzleZ=%.3f (neutral=%.3f)"),
+					Anim->GetAimPitchDeg(), Anim->GetCombatAimAlpha(), UpMuzzleZ, NeutralMuzzleZ);
+				Test->TestTrue(TEXT("AimPitch tracks +30 deg"), Anim->GetAimPitchDeg() > 22.f);
+				Test->TestTrue(TEXT("CombatAim active when aiming"), Anim->GetCombatAimAlpha() > 0.75f);
+				Test->TestTrue(TEXT("Muzzle pitches UP when looking up"), UpMuzzleZ > NeutralMuzzleZ + 0.25f);
+
+				// 低头 -25 度
+				PC->SetControlRotation(FRotator(-25.f, 0.f, 0.f));
+				WaitUntil = Now + 0.30f;
+				++Step;
+				return false;
+			}
+			if (Step == 3)
+			{
+				if (Now < WaitUntil) return false;
+				const float DownMuzzleZ = MuzzleDirWorld().Z;
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish PitchDown: AimPitch=%.1f DownMuzzleZ=%.3f (neutral=%.3f)"),
+					Anim->GetAimPitchDeg(), DownMuzzleZ, NeutralMuzzleZ);
+				Test->TestTrue(TEXT("AimPitch tracks -25 deg"), Anim->GetAimPitchDeg() < -18.f);
+				Test->TestTrue(TEXT("Muzzle pitches DOWN when looking down"), DownMuzzleZ < NeutralMuzzleZ - 0.25f);
+
+				// 松开右键并归零俯仰，驱动正常跑动 + 冲刺，验证正常持枪（左手保持托护木，CombatAim 淡出）与腿部 D 骨步幅
+				Key(EKeys::RightMouseButton, false);
+				PC->SetControlRotation(FRotator(0.f, 0.f, 0.f));
+				Key(EKeys::LeftShift, true);
+				PhaseBeforeMove = Anim->GetLocomotionPhase();
+				MinFootY = 1e6f;
+				MaxFootY = -1e6f;
+				WaitUntil = Now + 0.65f;
+				++Step;
+				return false;
+			}
+			if (Step == 4)
+			{
+				Hero->DoMove(0.65f, 0.75f);
+				const FVector FootLCS = Hero->GetMesh()->GetBoneTransform(TEXT("足首D_L"), RTS_Component).GetLocation();
+				MinFootY = FMath::Min(MinFootY, FootLCS.Y);
+				MaxFootY = FMath::Max(MaxFootY, FootLCS.Y);
+				if (Now < WaitUntil) return false;
+
+				const float StrideSpanCm = MaxFootY - MinFootY;
+				const float PhaseDelta = FMath::Abs(Anim->GetLocomotionPhase() - PhaseBeforeMove);
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish NormalRun: MoveW=%.2f CombatAim=%.2f IKAlpha=%.2f StrideSpan=%.1f cm PhaseDelta=%.3f"),
+					Anim->GetMoveWeight(), Anim->GetCombatAimAlpha(), Anim->GetLeftHandIKAlpha(), StrideSpanCm, PhaseDelta);
+				Test->TestTrue(TEXT("MoveWeight ramps up while moving"), Anim->GetMoveWeight() > 0.85f);
+				Test->TestTrue(TEXT("LocomotionPhase advances"), PhaseDelta > 0.05f);
+				Test->TestTrue(TEXT("Leg D-bone stride active (>= 10 cm)"), StrideSpanCm >= 10.f);
+				Test->TestTrue(TEXT("Normal run relaxes CombatAim"), Anim->GetCombatAimAlpha() < 0.25f);
+				Test->TestTrue(TEXT("Normal run keeps left hand on foregrip"), Anim->GetLeftHandIKAlpha() > 0.75f);
+
+				// 按下 G 开启无敌模式（等待一帧让 PlayerInput 处理按键）
+				Key(EKeys::LeftShift, false);
+				Key(EKeys::G, true);
+				WaitUntil = Now + 0.04f;
+				++Step;
+				return false;
+			}
+			if (Step == 5)
+			{
+				if (Now < WaitUntil) return false;
+				Key(EKeys::G, false);
+				Hero->SetCanBeDamaged(true);
+				const float HpBefore = Hero->GetHealth();
+				UGameplayStatics::ApplyDamage(Hero, 50.f, PC, Hero, nullptr);
+				Test->TestTrue(TEXT("G toggles GodMode ON"), Hero->IsGodMode());
+				Test->TestEqual(TEXT("GodMode blocks damage"), Hero->GetHealth(), HpBefore);
+				// 再次按 G 关闭无敌模式
+				Key(EKeys::G, true);
+				WaitUntil = Now + 0.04f;
+				++Step;
+				return false;
+			}
+			if (Step == 6)
+			{
+				if (Now < WaitUntil) return false;
+				Key(EKeys::G, false);
+				Test->TestFalse(TEXT("G toggles GodMode OFF"), Hero->IsGodMode());
+				Hero->SetCanBeDamaged(false);
+
+				// 开火验证：持续按住左键 0.25s 触发多发，记录峰值后坐并验证枪口对准与星尘弹道池
+				auto* Rifle = Cast<UStaticMeshComponent>(Hero->GetDefaultSubobjectByName(TEXT("Rifle")));
+				RifleRest = Rifle ? Rifle->GetRelativeTransform() : FTransform::Identity;
+				PeakRecoilKick = 0.f;
+				Key(EKeys::LeftMouseButton, true);
+				WaitUntil = Now + 0.25f;
+				++Step;
+				return false;
+			}
+			if (Step == 7)
+			{
+				PeakRecoilKick = FMath::Max(PeakRecoilKick, Anim->GetRecoilKickBackCm());
+				if (Now < WaitUntil) return false;
+				Key(EKeys::LeftMouseButton, false);
+				auto* Rifle = Cast<UStaticMeshComponent>(Hero->GetDefaultSubobjectByName(TEXT("Rifle")));
+				const FVector MuzzleDir = MuzzleDirWorld();
+				const FVector MuzzleWorld = Hero->GetMesh()->GetSocketTransform(TEXT("WeaponSocket"), RTS_World).TransformPosition(FVector(57.f, 0.f, 4.9f));
+				const FVector ExpectedDir = (Hero->GetAimTargetWorld() - MuzzleWorld).GetSafeNormal();
+				const float AimAlignDot = FVector::DotProduct(MuzzleDir, ExpectedDir);
+				UE_LOG(LogZeroStrafe, Log, TEXT("Polish Fire+Aim+Tracer: CombatAim=%.2f AimDot=%.3f Muzzle=(%.2f,%.2f,%.2f) Exp=(%.2f,%.2f,%.2f) PeakRecoil=%.2f cm Shots=%d ActiveBeams=%d ActiveStars=%d"),
+					Anim->GetCombatAimAlpha(), AimAlignDot, MuzzleDir.X, MuzzleDir.Y, MuzzleDir.Z, ExpectedDir.X, ExpectedDir.Y, ExpectedDir.Z,
+					PeakRecoilKick, Tracer->GetTotalShotsSpawned(), Tracer->GetActiveTracerCount(), Tracer->GetActiveStarCount());
+				Test->TestTrue(TEXT("Firing activates CombatAim"), Anim->GetCombatAimAlpha() > 0.70f);
+				Test->TestTrue(TEXT("Muzzle aims closely at crosshair target (dot > 0.94)"), AimAlignDot > 0.94f);
+				Test->TestTrue(TEXT("Recoil kickback triggered"), PeakRecoilKick > 0.5f);
+				Test->TestTrue(TEXT("Rifle relative transform preserved on fire"), Rifle && Rifle->GetRelativeTransform().Equals(RifleRest));
+				Test->TestTrue(TEXT("Stardust tracer spawned"), Tracer->GetTotalShotsSpawned() >= 1);
+				Test->TestTrue(TEXT("Active beam in pool"), Tracer->GetActiveTracerCount() >= 1);
+				Test->TestTrue(TEXT("Active micro-stars in pool"), Tracer->GetActiveStarCount() >= 4);
+				Test->TestEqual(TEXT("Tracer pool capacity bounded"), Tracer->GetTracerPoolCapacity(), 12);
+				Test->TestEqual(TEXT("Star pool capacity bounded"), Tracer->GetStarPoolCapacity(), 36);
+				WaitUntil = Now + 0.65f;
+				++Step;
+				return false;
+			}
+			if (Now < WaitUntil) return false;
+			Test->TestEqual(TEXT("All tracers expired"), Tracer->GetActiveTracerCount(), 0);
+			Test->TestEqual(TEXT("All stars expired"), Tracer->GetActiveStarCount(), 0);
+			Test->TestFalse(TEXT("Tracer component auto-sleeps when idle"), Tracer->IsComponentTickEnabled());
+			return true;
+		}
+
+	private:
+		FAutomationTestBase* Test;
+		const double Start = FPlatformTime::Seconds();
+		int32 Step = 0;
+		float WaitUntil = 0.f;
+		float NeutralMuzzleZ = 0.f;
+		float PhaseBeforeMove = 0.f;
+		float MinFootY = 0.f;
+		float MaxFootY = 0.f;
+		float PeakRecoilKick = 0.f;
+		FTransform RifleRest;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZeroStrafePolishTest, "ZeroStrafe.Polish.AnimAndTracer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FZeroStrafePolishTest::RunTest(const FString& Parameters)
+{
+	if (!AutomationOpenMap(TEXT("/Game/ZeroStrafe/Maps/Lvl_MVPArena"), true)) return false;
+	ADD_LATENT_AUTOMATION_COMMAND(FPolishAnimAndTracerRun(this));
 	return true;
 }
 #endif

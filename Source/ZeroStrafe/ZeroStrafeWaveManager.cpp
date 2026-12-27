@@ -19,6 +19,11 @@ void AZeroStrafeWaveManager::BeginPlay()
 {
 	Super::BeginPlay();
 	if (auto* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ClientSetHUD(AZeroStrafeHUD::StaticClass());
+	BeginEncounters();
+}
+
+void AZeroStrafeWaveManager::BeginEncounters()
+{
 	if (!LoadGroups())
 	{
 		bSetupFailed = true;
@@ -140,6 +145,11 @@ void AZeroStrafeWaveManager::Tick(float DeltaSeconds)
 	if (!Player.IsValid()) Player = Cast<AZeroStrafeCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!Player.IsValid() || Player->IsFinished()) return;
 	Elapsed += DeltaSeconds;
+	UpdateEncounters(DeltaSeconds);
+}
+
+void AZeroStrafeWaveManager::UpdateEncounters(float DeltaSeconds)
+{
 	if (Countdown >= 0)
 	{
 		Countdown -= DeltaSeconds;

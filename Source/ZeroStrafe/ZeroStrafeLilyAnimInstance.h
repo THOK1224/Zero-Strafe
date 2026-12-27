@@ -1,8 +1,9 @@
 /**
  *******************************************************************************
  * @file  ZeroStrafeLilyAnimInstance.h
- * @brief 主角 Lily 原生 C++ 动画实例：状态机驱动 + 上半身动作叠加 + KawaiiPhysics
- *        头发/裙摆动态物理，并提供编辑器下自动创建 WeaponSocket 的辅助接口。
+ * @brief 主角 Lily 原生 C++ 动画实例：8 向双序列归一化相位混合、状态淡入淡出、
+ *        步频同步与 Procedural Lean、Aim Pitch 俯仰联动、三态持枪/后坐反馈、
+ *        左手护木 Two-Bone IK 与 KawaiiPhysics 头发/裙摆动态物理。
  *******************************************************************************
  */
 #pragma once
@@ -16,6 +17,16 @@
 class AZeroStrafeCharacter;
 class UAnimSequence;
 class USkeleton;
+
+enum class ELilyLocomotionState : uint8
+{
+	Grounded = 0,
+	JumpStart,
+	JumpFall,
+	JumpLand,
+	Dash,
+	Dead
+};
 
 struct FZeroStrafeLilyAnimInstanceProxy : public FAnimInstanceProxy
 {
@@ -37,28 +48,90 @@ struct FZeroStrafeLilyAnimInstanceProxy : public FAnimInstanceProxy
 	void TriggerHitReactAction();
 	void TriggerRollAction();
 
+	// 供自动化测试与调试读取的只读状态
+	float GetLocomotionPhase() const { return LocomotionPhase; }
+	float GetMoveWeight() const { return MoveWeight; }
+	float GetAimPitchDeg() const { return SmoothedAimPitch; }
+	float GetLeftHandIKAlpha() const { return LeftHandIKAlpha; }
+	float GetCombatAimAlpha() const { return CombatAimAlpha; }
+	float GetAdsStanceAlpha() const { return AdsStanceAlpha; }
+	float GetRecoilKickBackCm() const { return RecoilKickBackCm; }
+	float GetStateBlendAlpha() const { return StateBlendDuration > KINDA_SMALL_NUMBER ? FMath::Clamp(StateBlendElapsed / StateBlendDuration, 0.f, 1.f) : 1.f; }
+
 private:
 	void ConfigurePhysicsNodes(const FBoneContainer& InBoneContainer);
+	void CacheProceduralBones(const FBoneContainer& InBoneContainer);
 	void RebuildUpperBodyMask(const FBoneContainer& InBoneContainer);
-	const UAnimSequence* SelectBaseSequence(bool& bOutLoop, float& OutTime) const;
+	void EvaluateDirectionalRing(
+		const UAnimSequence* const* Ring,
+		int32 RingCount,
+		float AngleDeg360,
+		float Phase,
+		FPoseContext& OutPose) const;
+	void EvaluateGroundedPose(FPoseContext& OutPose) const;
+	void EvaluateBaseStatePose(ELilyLocomotionState State, FPoseContext& OutPose) const;
 	const UAnimSequence* SelectUpperBodyAction(float& OutTime, float& OutAlpha) const;
+	void ApplyUpperBodyOverlay(FPoseContext& Output) const;
+	void ApplyProceduralAimAndStance(FPoseContext& Output) const;
+	void ApplyArmIKAndPhysics(FPoseContext& Output);
 
 	// 游戏线程采样的角色状态快照
 	float GroundSpeed = 0.f;
+	float SmoothedGroundSpeed = 0.f;
 	float LocalForward = 0.f;
 	float LocalRight = 0.f;
+	float SmoothedLocalForward = 0.f;
+	float SmoothedLocalRight = 0.f;
+	float PrevLocalForward = 0.f;
+	float PrevLocalRight = 0.f;
+	float SmoothedLeanFwdDeg = 0.f;
+	float SmoothedLeanRightDeg = 0.f;
+	float MoveAngleDeg360 = 0.f;
+	float MoveWeight = 0.f;
+	float WalkRingAlpha = 0.f;
+	float LocomotionPhase = 0.f;
+	float LocomotionPlayRate = 1.f;
+
+	float SmoothedAimPitch = 0.f;
+	float AimPitchWeight = 1.f;
+	float CombatAimAlpha = 0.f;
+	float AdsStanceAlpha = 0.f;
+	float LeftHandIKAlpha = 0.f;
+	float RecoilKickBackCm = 0.f;
+	float RecoilKickPitchDeg = 0.f;
+	float BreathClock = 0.f;
+	float LastDeltaSeconds = 0.f;
+	FVector AimTargetCS = FVector(0.f, 1000.f, 130.f);
+	bool bHasAimTargetCS = false;
+
 	bool bIsFalling = false;
+	bool bWasFalling = false;
 	bool bIsRolling = false;
+	bool bIsSprinting = false;
 	bool bIsAiming = false;
+	bool bIsCombatAimActive = false;
+	bool bIsInspecting = false;
+	bool bIsReloading = false;
 	bool bIsDead = false;
 
-	// 基础循环与单次动作时钟
-	float BaseLoopTime = 0.f;
+	// 宏状态机与 Crossfade 计时
+	ELilyLocomotionState CurrentState = ELilyLocomotionState::Grounded;
+	ELilyLocomotionState PrevEvaluatedState = ELilyLocomotionState::Grounded;
+	float StateBlendElapsed = 1.f;
+	float StateBlendDuration = 0.15f;
+	float JumpStartTime = 0.f;
+	float JumpLandTime = 0.f;
+	float FallLoopTime = 0.f;
+	float IdleTime = 0.f;
 	float RollTime = 0.f;
 	float DeathTime = 0.f;
 	float FireActionTime = -1.f;
 	float ReloadActionTime = -1.f;
 	float HitReactActionTime = -1.f;
+
+	// 仅在 Evaluate 线程读写的姿态快照，用于状态间平滑 Crossfade
+	TArray<FTransform> LastEvaluatedBasePose;
+	TArray<FTransform> CrossfadeFromPose;
 
 	// 动画资产快照（GameThread 从 UZeroStrafeLilyAnimInstance 同步，避免工作线程触碰 UObject 加载）
 	const UAnimSequence* SeqIdleADS = nullptr;
@@ -74,12 +147,29 @@ private:
 	const UAnimSequence* SeqWalkBwd = nullptr;
 	const UAnimSequence* SeqWalkLeft = nullptr;
 	const UAnimSequence* SeqWalkRight = nullptr;
+	const UAnimSequence* SeqJumpStart = nullptr;
 	const UAnimSequence* SeqJumpFall = nullptr;
+	const UAnimSequence* SeqJumpLand = nullptr;
 	const UAnimSequence* SeqDash = nullptr;
 	const UAnimSequence* SeqDeath = nullptr;
 	const UAnimSequence* SeqFire = nullptr;
 	const UAnimSequence* SeqReload = nullptr;
 	const UAnimSequence* SeqHitReact = nullptr;
+
+	// 缓存的程序化骨骼索引与 WeaponSocket 局部变换
+	FCompactPoseBoneIndex IdxSpine0{INDEX_NONE};
+	FCompactPoseBoneIndex IdxSpine1{INDEX_NONE};
+	FCompactPoseBoneIndex IdxSpine2{INDEX_NONE};
+	FCompactPoseBoneIndex IdxHead{INDEX_NONE};
+	FCompactPoseBoneIndex IdxClavicleR{INDEX_NONE};
+	FCompactPoseBoneIndex IdxUpperArmR{INDEX_NONE};
+	FCompactPoseBoneIndex IdxLowerArmR{INDEX_NONE};
+	FCompactPoseBoneIndex IdxHandR{INDEX_NONE};
+	FCompactPoseBoneIndex IdxUpperArmL{INDEX_NONE};
+	FCompactPoseBoneIndex IdxLowerArmL{INDEX_NONE};
+	FCompactPoseBoneIndex IdxHandL{INDEX_NONE};
+	FTransform WeaponSocketRelTM = FTransform::Identity;
+	bool bHasWeaponSocket = false;
 
 	// 头发与裙摆 KawaiiPhysics 节点
 	FAnimNode_KawaiiPhysics HairPhysicsNode;
@@ -94,7 +184,7 @@ private:
 };
 
 /**
- * 主角 Lily 原生动画实例：无需手动连线 AnimGraph，自动加载重定向动作并驱动 KawaiiPhysics。
+ * 主角 Lily 原生动画实例：无需手动连线 AnimGraph，自动加载重定向动作并驱动流畅移动、动态持枪与 KawaiiPhysics。
  */
 UCLASS(Blueprintable)
 class ZEROSTRAFE_API UZeroStrafeLilyAnimInstance : public UAnimInstance
@@ -106,6 +196,14 @@ public:
 
 	virtual void NativeInitializeAnimation() override;
 	virtual void NativeUninitializeAnimation() override;
+
+	float GetLocomotionPhase() const { return Proxy.GetLocomotionPhase(); }
+	float GetMoveWeight() const { return Proxy.GetMoveWeight(); }
+	float GetAimPitchDeg() const { return Proxy.GetAimPitchDeg(); }
+	float GetLeftHandIKAlpha() const { return Proxy.GetLeftHandIKAlpha(); }
+	float GetCombatAimAlpha() const { return Proxy.GetCombatAimAlpha(); }
+	float GetAdsStanceAlpha() const { return Proxy.GetAdsStanceAlpha(); }
+	float GetRecoilKickBackCm() const { return Proxy.GetRecoilKickBackCm(); }
 
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")
 	TObjectPtr<UAnimSequence> AnimIdleADS;
@@ -134,7 +232,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")
 	TObjectPtr<UAnimSequence> AnimWalkRight;
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")
+	TObjectPtr<UAnimSequence> AnimJumpStart;
+	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")
 	TObjectPtr<UAnimSequence> AnimJumpFall;
+	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")
+	TObjectPtr<UAnimSequence> AnimJumpLand;
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")
 	TObjectPtr<UAnimSequence> AnimDash;
 	UPROPERTY(EditDefaultsOnly, Category="ZeroStrafe|Anims")

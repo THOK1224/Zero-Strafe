@@ -29,7 +29,9 @@ public:
 	bool bVictory = false;
 	bool bSetupFailed = false;
 
-private:
+protected:
+	virtual void BeginEncounters();
+	virtual void UpdateEncounters(float DeltaSeconds);
 	struct FGroup
 	{
 		FZeroStrafeWaveConfigRow Row;
@@ -39,11 +41,13 @@ private:
 		int32 Spawned = 0;
 		float Due = 0;
 	};
+	TWeakObjectPtr<class AZeroStrafeCharacter> Player;
+	bool SpawnEnemy(FGroup& Group);
+
+private:
 	TArray<FGroup> Groups;
 	int32 FinalWave = 0;
 	float ClearDelay = 0;
-	TWeakObjectPtr<class AZeroStrafeCharacter> Player;
 	bool LoadGroups();
 	void StartWave();
-	bool SpawnEnemy(FGroup& Group);
 };

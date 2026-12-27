@@ -9,6 +9,7 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
+class UZeroStrafeStardustTracerComponent;
 struct FInputActionValue;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FZeroStrafeShot, const FHitResult&, Hit, FName, MuzzleTag, bool, bHitEnemy);
@@ -65,8 +66,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	void CancelInspection();
+	UFUNCTION(BlueprintCallable, Exec, Category="Combat")
+	void ToggleGodMode();
 	UFUNCTION(BlueprintPure, Category="Combat")
 	bool IsInvulnerable() const;
+	UFUNCTION(BlueprintPure, Category="Combat")
+	bool IsGodMode() const { return bGodMode; }
 
 	const ZeroStrafe::FMagazine& GetMagazine() const { return Magazine; }
 	float GetHealth() const { return Health; }
@@ -74,9 +79,18 @@ public:
 	float GetLastHitTime() const { return LastHitTime; }
 	bool IsFinished() const { return bFinished; }
 	bool IsAiming() const { return bAiming; }
+	bool IsFiring() const { return bFiring; }
 	bool IsRolling() const { return bRolling; }
 	bool IsSprinting() const { return bSprinting; }
+	bool IsReloading() const { return Magazine.ReloadUntil > 0.0; }
+	bool IsCombatAimActive() const;
+	float GetAimPitchDeg() const;
+	FVector GetAimTargetWorld() const { return AimTargetWorld; }
+	UZeroStrafeStardustTracerComponent* GetStardustTracer() const { return StardustTracer; }
 	void FinishMatch();
+	/** 终端补给，恢复生命和弹药并短时增加伤害。 */
+	void Resupply();
+	float GetBoostUntil() const { return BoostUntil; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -108,20 +122,27 @@ public:
 private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<class UStaticMeshComponent> Rifle;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UZeroStrafeStardustTracerComponent> StardustTracer;
 	FVector RifleRestLocation = FVector(56, 28, 37);
 	FZeroStrafeWeaponStatsRow Weapon;
 	ZeroStrafe::FMagazine Magazine;
 	float Health = 100.f;
+	float BoostUntil = 0.f;
 	float LastHitTime = -1.f;
+	float LastFireTime = -10.f;
 	float InspectAge = -1.f;
 	float RollStart = -2.f;
 	FVector RollDirection = FVector::ZeroVector;
+	FVector AimTargetWorld = FVector::ZeroVector;
 	FRotator Recoil = FRotator::ZeroRotator;
 	bool bRolling = false;
 	bool bSprinting = false;
 	bool bAiming = false;
 	bool bFiring = false;
 	bool bFinished = false;
+	bool bGodMode = false;
+	void UpdateAimTargetWorld();
 	void StartSprint();
 	void StopSprint();
 	void StartAim();

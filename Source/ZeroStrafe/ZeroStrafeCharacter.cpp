@@ -9,7 +9,9 @@
 #include "InputActionValue.h"
 #include "ZeroStrafe.h"
 #include "ZeroStrafeGameMode.h"
+#include "ZeroStrafeHubManager.h"
 #include "ZeroStrafeEnemyBase.h"
+#include "ZeroStrafeStardustTracer.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -49,6 +51,7 @@ AZeroStrafeCharacter::AZeroStrafeCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	Rifle->SetStaticMesh(Cube.Object);
 	Rifle->SetRelativeScale3D(FVector(.9, .08, .12));
+	StardustTracer = CreateDefaultSubobject<UZeroStrafeStardustTracerComponent>(TEXT("StardustTracer"));
 	CancelInspection();
 }
 
@@ -96,6 +99,7 @@ void AZeroStrafeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	PlayerInputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &AZeroStrafeCharacter::Roll);
 	PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AZeroStrafeCharacter::Reload);
 	PlayerInputComponent->BindKey(EKeys::F, IE_Pressed, this, &AZeroStrafeCharacter::Inspect);
+	PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, this, &AZeroStrafeCharacter::ToggleGodMode);
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &AZeroStrafeCharacter::DoJumpStart);
@@ -207,7 +211,58 @@ void AZeroStrafeCharacter::EndRoll()
 
 bool AZeroStrafeCharacter::IsInvulnerable() const
 {
-	return bRolling && ZeroStrafe::Invulnerable(GetWorld()->GetTimeSeconds() - RollStart);
+	return bGodMode || (bRolling && ZeroStrafe::Invulnerable(GetWorld()->GetTimeSeconds() - RollStart));
+}
+
+void AZeroStrafeCharacter::ToggleGodMode()
+{
+	bGodMode = !bGodMode;
+	if (bGodMode)
+	{
+		Health = 100.f;
+	}
+	UE_LOG(LogZeroStrafe, Log, TEXT("GodMode=%d"), bGodMode ? 1 : 0);
+}
+
+bool AZeroStrafeCharacter::IsCombatAimActive() const
+{
+	if (bFinished || bRolling)
+	{
+		return false;
+	}
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : -10.f;
+	return bAiming || bFiring || (Now - LastFireTime < 0.75f);
+}
+
+float AZeroStrafeCharacter::GetAimPitchDeg() const
+{
+	const FRotator AimRot = Controller ? Controller->GetControlRotation() : GetBaseAimRotation();
+	return FRotator::NormalizeAxis(AimRot.Pitch - GetActorRotation().Pitch);
+}
+
+void AZeroStrafeCharacter::UpdateAimTargetWorld()
+{
+	if (!FollowCamera || !GetWorld())
+	{
+		return;
+	}
+	const float Range = Weapon.MaxRangeCm > 100.f ? Weapon.MaxRangeCm : 10000.f;
+	const FVector View = FollowCamera->GetComponentLocation();
+	const FVector Dir = FollowCamera->GetForwardVector();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(HeroAimTarget), false, this);
+	FHitResult Hit;
+	GetWorld()->LineTraceSingleByChannel(Hit, View, View + Dir * Range, ECC_Visibility, Query);
+	const FVector Candidate = Hit.bBlockingHit ? Hit.ImpactPoint : Hit.TraceEnd;
+	// 限制最小瞄准距离 >= 180 cm，防止贴墙时枪口反向折腕
+	const FVector FromActor = Candidate - (GetActorLocation() + FVector(0.f, 0.f, 55.f));
+	if (FromActor.SizeSquared() < 180.f * 180.f)
+	{
+		AimTargetWorld = View + Dir * 400.f;
+	}
+	else
+	{
+		AimTargetWorld = Candidate;
+	}
 }
 
 void AZeroStrafeCharacter::Tick(float DeltaSeconds)
@@ -245,6 +300,7 @@ void AZeroStrafeCharacter::Tick(float DeltaSeconds)
 		if (InspectAge >= 2.f) CancelInspection();
 	}
 	Magazine.Update(Now, Weapon.MagazineSize);
+	UpdateAimTargetWorld();
 	if (bFiring) Fire();
 	UE_LOG(LogZeroStrafe, VeryVerbose, TEXT("Speed=%.1f Aim=%d Arm=%.1f FOV=%.1f Ammo=%d/%d"),
 		GetVelocity().Size2D(), bAiming, CameraBoom->TargetArmLength, FollowCamera->FieldOfView, Magazine.Loaded, Magazine.Reserve);
@@ -253,7 +309,17 @@ void AZeroStrafeCharacter::Tick(float DeltaSeconds)
 // 武器和受击
 void AZeroStrafeCharacter::Inspect()
 {
-	if (!bFinished && !bFiring && !bRolling && !bAiming && !Magazine.ReloadUntil) InspectAge = 0;
+	if (bFinished || bRolling) return;
+	auto* Hub = Cast<AZeroStrafeHubManager>(UGameplayStatics::GetActorOfClass(this, AZeroStrafeHubManager::StaticClass()));
+	if (Hub && Hub->Interact()) return;
+	if (!bFiring && !bAiming && !Magazine.ReloadUntil) InspectAge = 0;
+}
+
+void AZeroStrafeCharacter::Resupply()
+{
+	Health = 100.f;
+	Magazine = {Weapon.MagazineSize, Weapon.MaxReserveAmmo};
+	BoostUntil = GetWorld()->GetTimeSeconds() + 20.f;
 }
 
 void AZeroStrafeCharacter::CancelInspection()
@@ -294,6 +360,7 @@ void AZeroStrafeCharacter::Fire()
 {
 	const float Now = GetWorld()->GetTimeSeconds();
 	if (!Controller || bRolling || !Magazine.Shoot(Now, Weapon.FireRateRPM, GetWorld()->GetDeltaSeconds())) return;
+	LastFireTime = Now;
 	const float Spread = bAiming ? Weapon.AimSpreadAngle : Weapon.BaseSpreadAngle;
 	const FVector View = FollowCamera->GetComponentLocation();
 	const FVector Direction = FMath::VRandCone(FollowCamera->GetForwardVector(), FMath::DegreesToRadians(Spread));
@@ -302,19 +369,28 @@ void AZeroStrafeCharacter::Fire()
 	// 先求准星落点，再从枪口检查近处掩体。
 	GetWorld()->LineTraceSingleByChannel(Hit, View, View + Direction * Weapon.MaxRangeCm, ECC_Visibility, Query);
 	const UStaticMesh* MeshAsset = Rifle->GetStaticMesh();
-	const FVector Muzzle = MeshAsset ? Rifle->GetComponentTransform().TransformPosition(FVector(MeshAsset->GetBoundingBox().Max.X, 0, 0))
+	const bool bIsHeroMesh = MeshAsset && MeshAsset != GetDefault<AZeroStrafeCharacter>()->Rifle->GetStaticMesh();
+	const FVector MuzzleLocal = MeshAsset
+		? FVector(MeshAsset->GetBoundingBox().Max.X, 0.f, bIsHeroMesh ? 4.9f : 0.f)
+		: FVector::ZeroVector;
+	const FVector Muzzle = MeshAsset ? Rifle->GetComponentTransform().TransformPosition(MuzzleLocal)
 		: Rifle->GetComponentLocation();
 	const FVector Target = Hit.bBlockingHit ? Hit.ImpactPoint : Hit.TraceEnd;
 	FHitResult Block;
 	if (GetWorld()->LineTraceSingleByChannel(Block, Muzzle, Target, ECC_Visibility, Query)) Hit = Block;
+	const FVector FinalTarget = Hit.bBlockingHit ? Hit.ImpactPoint : Target;
 	const auto* Enemy = Cast<AZeroStrafeEnemyBase>(Hit.GetActor());
 	const bool bHead = Enemy && Enemy->IsHeadHit(Hit);
-	const float Damage = Weapon.DamagePerShot * (bHead ? Weapon.HeadshotMultiplier : 1.f);
+	const float Damage = Weapon.DamagePerShot * (bHead ? Weapon.HeadshotMultiplier : 1.f) * (Now < BoostUntil ? 1.25f : 1.f);
 	if (Hit.GetActor())
 	{
 		UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Damage, Direction, Hit, Controller, this, nullptr);
 	}
 	if (Enemy) LastHitTime = Now;
+	if (StardustTracer)
+	{
+		StardustTracer->SpawnShotTracer(Muzzle, FinalTarget, Hit.bBlockingHit ? Hit.ImpactNormal : -Direction, Hit.bBlockingHit, bHead);
+	}
 	if (const auto* Mode = GetWorld()->GetAuthGameMode<AZeroStrafeGameMode>())
 	{
 		if (auto* Sound = Mode->RifleFireSound.Get()) UGameplayStatics::PlaySoundAtLocation(this, Sound, Muzzle);
@@ -331,7 +407,7 @@ void AZeroStrafeCharacter::Fire()
 float AZeroStrafeCharacter::TakeDamage(float Damage, const FDamageEvent& Event, AController* InstigatorController, AActor* Causer)
 {
 	UE_LOG(LogZeroStrafe, Verbose, TEXT("Damage %.1f roll age=%.3f immune=%d"), Damage, GetWorld()->GetTimeSeconds() - RollStart, IsInvulnerable());
-	if (!CanBeDamaged() || bFinished || Damage <= 0 || IsInvulnerable()) return 0;
+	if (!CanBeDamaged() || bFinished || Damage <= 0 || bGodMode || IsInvulnerable()) return 0;
 	const float Applied = Super::TakeDamage(Damage, Event, InstigatorController, Causer);
 	Health = FMath::Max(0.f, Health - Applied);
 	if (Applied > 0) OnHitTaken.Broadcast(Applied);

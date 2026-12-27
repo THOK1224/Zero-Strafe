@@ -6,7 +6,22 @@
 
 # REPORT from Antigravity
 
-### 1. 排查并修复 `Lvl_MVPArena` PIE 严重穿模与暗部死黑（`DBG-001` / `DBG-002`）（2026-12-27）
+### 1. `A-POLISH-01` 动作流畅化、星尘弹道修复、射击枪口对准目标与无敌模式（2026-12-27）
+- **改动文件**：
+  - `Source/ZeroStrafe/ZeroStrafe.Build.cs`：新增 `"AnimationCore"` 私有依赖以支持 `AnimationCore::SolveTwoBoneIK`。
+  - 新增 `Scripts/ue/setup_stardust_vfx_materials.py` 及 `/Game/ZeroStrafe/Materials/VFX/M_Stardust_Beam`、`M_Stardust_Star`：纯 UV 着色器 `Unlit + Additive` 双面材质（无需瞬态贴图，已在 DX12 SM6 完成编译并缓存至 DDC）。
+  - 新增 `Source/ZeroStrafe/ZeroStrafeStardustTracer.h` / `.cpp`：固定对象池（12 条曳光光丝 + 36 颗四角微星芒，通过 `UPROPERTY` 与 `AddInstanceComponent` 强引用防 GC，空闲自动关闭 Tick）；修复此前 0.6 px 过细、60 ms 过短与正前方视角退化问题，改为 `7.5 cm` 冰蓝光丝（`0.045–0.07s` 到达落点 + `0.145s` 收细淡出，`EmissiveBoost=7.5`）、4–5 颗沿途四角微星芒与命中微星花（爆头偏淡金）。
+  - `Source/ZeroStrafe/ZeroStrafeCharacter.h` / `.cpp`、`Source/ZeroStrafe/ZeroStrafeHUD.cpp`：新增 `G` 键 / `ToggleGodMode` 无敌模式与 HUD `[GOD]` 状态显示；每帧更新准星世界目标点 `AimTargetWorld`（限制 `>= 180 cm` 防贴墙折腕）及 `IsCombatAimActive()`（开火/瞄准 + `0.75s` 退出缓冲）。
+  - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.h` / `.cpp`：8 向 Jog / 4 向 ADS Walk 相邻双序列归一化相位混合、步频同步、`0–150 cm/s` `Idle ↔ Move` 渐入、`0.12–0.18s` 宏状态 Crossfade 与 Procedural Lean；移除强压低枪口的冲刺姿态，改为跑动时自然正常持枪（左手保持托护木），开火或右键瞄准时参考 Lyra/ALS 方案由 `上半身2/上半身1` 完成约 74% 水平转正、`腕_R/手首_R` 精对齐剩余夹角，配合右臂后坐回退与左手护木 Two-Bone IK（不改 `Rifle` 组件相对变换）。
+  - `Source/ZeroStrafe/ZeroStrafeArenaTests.cpp`：新增 `ZeroStrafe.Polish.AnimAndTracer` 自动化测试（覆盖无敌开关、左手 IK 距离、俯仰联动、正常跑动步幅、射击枪口对准度 `AimDot`、峰值后坐与弹道池回收）。
+- **实测命令与结果**：
+  - `UnrealEditor-Cmd.exe ... setup_stardust_vfx_materials.py -AllowCommandletRendering`（`Saved/Logs/BuildStardustMats.log`）→ 退出码 `0`，两套材质在 `PCD3D_SM6` 编译保存成功且 0 报错。
+  - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/tests/build_and_check.ps1 -EngineRoot "G:\Workspace\UE_5.9"` → 退出码 `0`（`Result: Succeeded`，18.0s，0 警告）。
+  - `UnrealEditor-Cmd.exe ... -ExecCmds="Automation RunTests ZeroStrafe.Polish.AnimAndTracer+ZeroStrafe.Arena.Playthrough+ZeroStrafe.Combat"`（`Saved/Logs/Polish04FullTest.log`）→ 退出码 `0`，3 项测试全部 `Result={Success}`，`LogZeroStrafe: Error/Warning`、`LogKawaiiPhysics`、`LogMaterial: Warning` 均为 0 条。
+  - 实测关键指标：`LeftHandIKAlpha=1.00, GripDist=0.00 cm`；抬头 `+30°` 枪口 `Z: 0.042 → 0.523`，低头 `-25°` 枪口 `Z: 0.042 → -0.338`；正常跑动 `CombatAim=0.03, IKAlpha=1.00, 足首D_L StrideSpan=68.7 cm`；无敌模式 `G` 键切换与免疫 50 点伤害通过；射击时 `CombatAim=0.99, AimDot=1.000, PeakRecoil=2.06 cm, Shots=3, ActiveBeams=2, ActiveStars=17`，`0.65s` 后全部回收归零并自动停 Tick。
+- **未验证项**：已按用户指令归档至 `docs/LOG.md`；GPU 实机下星尘弹道的视觉观感与射击对准的肉眼自然度待用户复测反馈，后续若有微调再续记。
+
+### 2. 排查并修复 `Lvl_MVPArena` PIE 严重穿模与暗部死黑（`DBG-001` / `DBG-002`）（2026-12-27）
 - **改动文件**：
   - `docs/DEBUG.md`、`AGENTS.md`、`docs/LOG.md`、`README.md`、`docs/HANDOFF.md`：建立故障排查档案并归档关闭 `DBG-001` 与 `DBG-002`。
   - `Scripts/blender/prepare_lily_pmx.py`：厘米制导出 `SK_Lily.fbx`（`scale_length=0.01`、`FBX_SCALE_ALL`、骨架命名 `Armature`、单根骨 `全ての親`），根除 UE 5.9 Interchange 100× 根骨缩放分裂。
@@ -15,7 +30,7 @@
   - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.cpp`、`Source/ZeroStrafe/ZeroStrafeCharacter.cpp`：增量动作（`Fire`/`HitReact`）改走 `FAnimationRuntime::AccumulateAdditivePose`；`KawaiiPhysics` 改为 `Y_Negative` 并配置头/颈/胸/腰/下身球体与双大腿胶囊碰撞体；挂枪改用 `SetRelativeScale3D(FVector::OneVector)`。
 - **实测结果**：`check_v02_assets.py` 25/25 `PASS`；`validate_data_tables.py` 54/54 `PASS`；`build_and_check.ps1` 编译通过（10.7s）；UE `ZeroStrafe.Arena.Playthrough` & `ZeroStrafe.Combat.Rules` 均 `Success`；PIE 四态回归探查 39/39 `PASS`（全骨与步枪缩放 `1.0`、墙影占比 `46.0% -> 10.2%`、零材质 Usage Flag 与 KawaiiPhysics 告警）；用户真机 GPU PIE 已确认问题解决。
 
-### 2. MVP“点击就玩”全自动化收尾（原生动画/KawaiiPhysics + 自动 WeaponSocket）（2026-12-26）
+### 3. MVP“点击就玩”全自动化收尾（原生动画/KawaiiPhysics + 自动 WeaponSocket）（2026-12-26）
 - **改动文件**：
   - `ZeroStrafe.uproject`：修正文件编码为 UTF-8 无 BOM（原 UTF-16 LE BOM `0xFF 0xFE` 触发 UBT 解析报错）。
   - `Source/ZeroStrafe/ZeroStrafe.Build.cs`：新增 `"AnimGraphRuntime"` 与 `"KawaiiPhysics"` 公共模块依赖。
@@ -29,20 +44,15 @@
   - `python Scripts/tests/validate_data_tables.py` → 退出码 `0`（`RESULT: PASS (54 checks passed, 0 failed, 0 warnings)`）。
 - **未验证项**：上述回归在 `-NullRHI` 下执行，实际 GPU 画面中的握枪手部贴合微调、角色面部明暗、KawaiiPhysics 摆动幅度与双 Boss 实机朝向需用户在 UE 编辑器 PIE 中目视确认。
 
-### 3. MVP 自动化冲刺收尾（.gitignore、23 组动画重定向、BP 装配与回归）（2026-12-22）
-- **改动文件**：
-  - `.gitignore`：新增忽略 `Content/ZeroStrafe/Characters/`、`Content/ZeroStrafe/Audio/`、`Content/ZeroStrafe/Props/`；`git check-ignore` 验证全部第三方模型、音效与 136 MB Fab 油桶均已隔离，未跟踪文件中最大单个文件仅 `20 MB`（引擎自带 `T_Manny_02_BN`）。
-  - `Config/DefaultEngine.ini`：将 `GameDefaultMap` 与 `EditorStartupMap` 切换为 `/Game/ZeroStrafe/Maps/Lvl_MVPArena.Lvl_MVPArena`。
-  - 新增 `Scripts/ue/finalize_mvp_setup.py`：批量重定向 23 组核心步枪/冲刺/死亡动画至 `/Game/ZeroStrafe/Characters/Lily/Anims/Lily_*`（`IKRetargetBatchOperation.duplicate_and_retarget`），并将 `BP_ThirdPersonCharacter` 的 `Mesh`/`AnimClass`/`Rifle` 自动配置为 `SK_Lily`/`ABP_Lily`/`SM_HeroRifle`（scale `(1,1,1)`）后编译保存。
-- **实测结果（均退出码 `0`）**：
-  - `UnrealEditor-Cmd.exe ... finalize_mvp_setup.py` → `retarget complete: created=23, total=23`、`BP_ThirdPersonCharacter compiled & saved=True`。
-  - `UnrealEditor-Cmd.exe ... -ExecCmds="Automation RunTests ZeroStrafe."`（`Saved/Logs/MVPRetargetRegression.log`）→ `ZeroStrafe.Arena.Playthrough`（`Victory score=5300 t=35.854`、`State_Whiff`、`Clutch=1`）与 `ZeroStrafe.Combat.Rules` 均 `Result={Success}`。
-
 ---
 
 # REPORT from Codex
 
-### 1. C-ENV-01 赛博城寨 Kit A（2026-12-27）
+### 1. C-ENV-01 与 V0.3 赛博城寨 Step 1–4（2026-12-27）
+
+按用户授权完成四步。UE 打开 `/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01` 后 Play，靠近目标按 F。三座信标清场后传送到西侧停机坪，也可直接登顶挑战双 Boss。[中庭](../RawAssets/Environments/CyberHub/preview_s01.png) · [能源核](../RawAssets/Environments/CyberHub/preview_plaza.png) · [廊桥](../RawAssets/Environments/CyberHub/preview_bridge.png) · [扩展口](../RawAssets/Environments/CyberHub/preview_gate.png) · [地下](../RawAssets/Environments/CyberHub/preview_tunnel.png) · [试跑区](../RawAssets/Environments/CyberHub/preview_test.png)
+
+#### Step 1–2 模块资产
 
 - 新增 `Scripts/blender/build_cyber_kit_a.py`，在 `RawAssets/Environments/CyberHub/KitA/` 生成 8 个独立 FBX、`cyber_kit_a.blend` 和 [preview_kit_a.png](../RawAssets/Environments/CyberHub/KitA/preview_kit_a.png)。试拼使用链接副本，FBX 仅含单个主网格和各自的 UCX。
 
@@ -56,10 +66,30 @@
 | SM_Cyber_Ramp_8x4x6 | 3240 | 3 |
 | SM_Cyber_Railing_4m | 868 | 1 |
 | SM_Cyber_Cover_Barrier_4m | 1572 | 1 |
+| SM_Cyber_Hero_CoreTower | 4208 | 11 |
+| SM_Cyber_Hero_SkyBridge_16m | 3272 | 16 |
+| SM_Cyber_Hero_ExtensionGate | 1004 | 3 |
+| SM_Cyber_Hero_LockScreen | 452 | 1 |
+| SM_Cyber_Hero_Skyline_A | 604 | 0 |
+| SM_Cyber_Hero_Skyline_B | 604 | 0 |
+| SM_Cyber_Prop_HoloBillboard | 460 | 1 |
+| SM_Cyber_Prop_DataTerminal | 452 | 1 |
 
 - 实测 `& 'O:\SteamLibrary\steamapps\common\Blender\blender.exe' --background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/blender/build_cyber_kit_a.py` 退出 0，`RESULT: PASS (8 FBX)`，31 个试拼实例的包围盒无体积相交。首轮薄板倒角使顶点重合，缩小倒角并增加三角面及 UV 面积断言。坡道扶手改为沿长度拉伸倒角截面，消除端点高度偏差。
 - 实测 `& 'O:\SteamLibrary\steamapps\common\Blender\blender.exe' --background --factory-startup --offline-mode --python-exit-code 1 --python Scripts/tests/check_cyber_kit.py` 退出 0，`RESULT: PASS (112 checks passed, 0 failed)`。4 × 4.5 m 门洞、天桥两端和坡道均通畅。另用 Blender `--python-expr` 调用 `bpy.ops.wm.open_mainfile` 复查源文件，8 原件、14 凸包、31 可见实例，预览 2700 × 1700。
-- 交接 Antigravity。坡道踏面升高 6 m，含护栏总高 7.10 m。试拼中柱基踏面 Z = -0.40 m，6 m 柱顶与上层楼板底面 Z = 5.60 m 齐平，主通道踏面 Z = 0 / 6 m。请确认 UE 拼装沿用此柱基标高。未导入 UE，材质、角色通行和 NavMesh 待实机验收，未改 MVP。
+- 同一 Blender 命令改用 `--python Scripts/blender/build_cyber_kit_b.py`，退出 0，`RESULT: PASS (Kit B)`。SPEC 的 Step 2 标题写 6 件，按明细制作 7 个模型，另拆 1 个独立开关的屏障。输出 `RawAssets/Environments/CyberHub/KitB/cyber_kit_b.blend` 和 8 个 FBX。用 Blender `--python-expr` 回读两套 FBX 核对上表，BVH 射线检查通过 16 × 5 m 门洞、双层桥面和桥柱间视线。坡道踏面升高 6 m，含护栏总高 7.10 m。Blender 试拼柱基 Z = -0.40 m，UE 中柱基落在楼面，柱高按 5.6 / 6 缩放至楼板底部。
+
+#### Step 3–4 关卡与玩法
+
+- `Scripts/ue/import_cyber_kit.py` 导入到 `Content/ZeroStrafe/CyberHub/{KitA,KitB,Materials}` 和本地 `Content/ZeroStrafe/Audio/VO`。`Scripts/ue/build_cyber_hub.py` 按 `RawAssets/Data/cyber_hub_s01.json` 生成 `Content/ZeroStrafe/Maps/Lvl_CyberKit_Test.umap` 和 `Lvl_CyberHub_S01.umap`。主图 240 × 240 m，地下 -6 m、地面 0 m、廊桥及停机坪 6 / 12 m，5 个扩展口和 2 块预留地。
+- `Source/ZeroStrafe/ZeroStrafeHubManager.{h,cpp}` 复用 `ZeroStrafeWaveManager.{h,cpp}` 的刷怪和计分，独立管理 3 处据点、2 扇单向门、4 个补给终端和双 Boss。`ZeroStrafeCharacter.{h,cpp}`、`ZeroStrafeHUD.cpp` 接入 F 交互、补给、20 秒伤害 +25% 和提示，远离交互点时 F 保留检视。`ZeroStrafe.Build.cs` 引入 NavigationSystem，`ZeroStrafeHubTests.cpp` 增加 3 项 PIE 测试。
+- 实测 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/tests/build_and_check.ps1 -EngineRoot "G:\Workspace\UE_5.9"` 通过，末次 8.4 秒，过滤 1 条已知 Fab 警告。`python Scripts/tests/validate_data_tables.py` 通过 54/54。`git diff --exit-code -- Content/ZeroStrafe/Maps/Lvl_MVPArena.umap Config/DefaultEngine.ini` 退出 0，默认地图仍为 MVP。
+- 以下为实测 UE 命令的主要参数。共用 `UnrealEditor-Cmd.exe ZeroStrafe.uproject -unattended -nop4 -nosplash -nosound -NoLiveCoding`，项目和脚本传绝对路径，日志在 `Saved/Logs/`。
+  1. `-NullRHI -run=pythonscript -script=…/Scripts/ue/import_cyber_kit.py`，再用 `build_cyber_hub.py`。两个命令各 0 错误、0 警告。UE 5.9 Interchange 读取 UCX 需对非远景资产打开碰撞导入开关。`CyberImport.log` 核对 16 模型、47 凸包、6 材质、50 语音。`CyberMap.log` 记录试跑区 36、主图 2045 个 Actor。另用 `python -` 调用拼装函数检查坐标，门柱、过梁和屏障分开计算，排除远景后 1905 个包围盒无体积重叠，10 段坡道和各桥两端都有楼板承接。
+  2. `-run=ResavePackages -BuildNavigationData -map=/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01+/Game/ZeroStrafe/Maps/Lvl_CyberKit_Test -ProjectOnly -MapsOnly -NullRHI -ini:Engine:[/Script/NavigationSystem.NavigationSystemV1]:bWaitForAsyncLoadingBeforeBuildingNavigationAutomatically=False`。首次异步加载锁使导航未构建，仅此命令关闭等待。`CyberNav.log` 有两次 RebuildAll 和两张地图写盘记录，退出 0，有 2 条 CrowdManager 找不到 RecastNavMesh 的警告。重载后实测寻路通过。
+  3. `/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01 -RenderOffscreen -dx12 -ExecutePythonScript=…/Scripts/ue/preview_cyber_hub.py`，`CyberPreview.log` 确认 6 张 1600 × 900 截图，已目检。
+  4. `/Game/ZeroStrafe/Maps/Lvl_CyberHub_S01 -NullRHI "-ExecCmds=Automation RunTests ZeroStrafe." "-TestExit=Automation Test Queue Empty" "-LogCmds=LogZeroStrafe Log"`，`CyberRegression.log` 中 6/6 Success，退出 0。原 Arena 5300 分，Combat、Polish 通过。KitWalk 首次按固定胶囊中心高度误判，改测脚下碰撞面后，角色实际走过坡道和两段天桥，三处均为 600.00 cm。Beacons 和 Summit 各有 23/23 完整路径，覆盖 5 屏障开关、F 交互、射击后补弹、回血、增益、两扇捷径门和两条决战路线。两项均核对 50 条语音，Summit 另清空 PIE 语音副本验证静音补给。启动时另有 `LogAutomationTest: Error: Condition failed`，在项目测试启动前出现。
+- 无施工阻塞。VO 由 Git 忽略，换机需保留本地素材或重新导入。战斗回归在交互点间传送并直接施加伤害，未人工全程跑图、试听语音或测帧率。待确认 Kit B 拆分和场景观感。
 
 ### 2. C-V02-1 资产挂接、蓝图事件与音效（2026-12-22）
 - **源码**（均在 `Source/ZeroStrafe/`）。`ZeroStrafeCharacter.h/.cpp:55–70,194–205,288–337` 优先将 Rifle 对齐 WeaponSocket 局部 +X，缺插槽保留白模位置。检视中断回到挂接原点。复用 OnShot，新增 OnRollStarted、OnRollEnded、OnReloadStarted、OnHitTaken(AppliedDamage)。出生与翻滚起止广播 OnResetDynamicsRequested，供 ABP_Lily 绑定 ResetDynamics。

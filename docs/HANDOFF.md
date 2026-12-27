@@ -6,22 +6,22 @@
 
 ## HANDOFF: Antigravity
 
-1. **当前进度**：MVP（`Lvl_MVPArena`）及 `DBG-001` / `DBG-002` 全量修复（厘米导出 `SK_Lily`、`IKRig_Lily` 根骨 `腰`、Additive 姿态叠加、材质 Usage Flag、战区混凝土与黄昏曝光）已复核确认并同步至远端 `origin/main`（Codex 正在进行的赛博建模与 Hub 代码保留在本地未推）。
-2. **下一步主任务（`A-POLISH-01`）**：详见 `docs/PLAN.md`，重点解决三项实机手感痛点：① 移动动作去僵硬/去平移（8 向双序列归一化相位混合 + 状态 Crossfade + 步频同步 + Procedural Lean）；② 克制冰蓝星尘弹道曳光与微星芒命中反馈；③ 动态持枪（`ControlRotation.Pitch` 上半身俯仰联动 + Sprint/Hip/ADS 三态姿态与开火后坐 + 左手护木 Two-Bone IK）。
-3. **并行协作提醒**：工作区中存在 Codex 正在构建的赛博城寨文件（`RawAssets/Environments/`、`Content/ZeroStrafe/CyberHub/`、`Lvl_CyberHub_S01`、`ZeroStrafeHubManager.*` 等），在 Codex 完工审核前请勿改动或误推其建模文件；dsh 当前暂停使用。
+1. **当前进度**：MVP（`Lvl_MVPArena`）、`DBG-001/002` 修复、`S6` 门禁脚本、`A-POLISH-01`（动作流畅化 + 星尘弹道 + 动态持枪对准 + `G` 无敌）及 Codex V0.3 赛博立体城寨 Step 1–4（Kit A/B、`Lvl_CyberHub_S01`、`ZeroStrafeHubManager`）已全部验收归档并同步至远端 `origin/main`；6/6 UE 自动化回归全绿（`Saved/Logs/CyberRegression.log`）。
+2. **下一步（新会话）**：新规划会话负责**细节优化阶段规划**——结合用户 GPU 实机体验（`Lvl_MVPArena` 与 `Lvl_CyberHub_S01`）与 `RawAssets/Environments/CyberHub/preview_*.png` 目检，梳理画面质感、光影、动作/弹道/持枪微调、探索玩法细节及启动期 `LogAutomationTest: Condition failed` 排查清单。
+3. **三方协作状态**：**dsh 已重新恢复可用**，后续简易脚本/自动化门禁校验任务可恢复派给 dsh；Codex 负责核心代码与建模；Antigravity 负责规划、审核、文档与复杂排障/精细调优。
 
 ---
 
 ## HANDOFF: Codex
 
-1. **当前派单（`C-ENV-01`）**：编写 `Scripts/blender/build_cyber_kit_a.py` 生成 Kit A 8 个模块化赛博建筑 FBX（`RawAssets/Environments/CyberHub/KitA/`），严格遵守 `4m/8m` 水平模数、`6.0m` 层高、`Floor/Catwalk` 顶面 `Z=0`、其余底面 `Z=0`、同源分块 `UCX_` 碰撞体（禁止封死门洞/锯齿坡道）与 6 个标准材质槽白名单。
-2. **质量门禁**：产出一张含单件展示与 2 层试拼的预览图 `preview_kit_a.png`，运行 `Scripts/tests/check_cyber_kit.py`（若已就绪）及内置自检，汇报写入 `docs/REPORT.md` 的 `REPORT from Codex` 区域。
-3. **协作红线**：不把场景布局写死、不改动现有 `Lvl_MVPArena` 或核心玩法代码；仅编辑 `docs/REPORT.md` 自身区域。
+1. **当前状态（待命）**：`C-ENV-01` 及 V0.3 赛博城寨 Step 1–4 均已验收归档并推送至远端 `origin/main`；默认启动地图仍保持 `Lvl_MVPArena`。
+2. **待确认项**：Kit B 资产拆分（7 模型 + 独立开关 `LockScreen`）与 `Lvl_CyberHub_S01` 实机观感、人工跑图/语音听感/帧率待用户与新规划会话复核。
+3. **协作红线**：等待新规划会话在 `docs/PLAN.md` 下发下一轮派单；仅编辑 `docs/REPORT.md` 自身区域。
 
 ---
 
 ## HANDOFF: dsh
 
-1. **当前状态（暂停使用）**：经用户确认，当前阶段暂不启用 dsh，原定测试/校验脚本任务（含 `S6`）暂由 Antigravity 接管。
-2. **历史状态**：`S1`–`S5` 已全部归档；`edge-tts` 未装入全局 Python，重跑 `generate_tts_vo.py` 需指定 `--edge-tts`。
-3. **协作红线**：如后续重启使用，仅可编辑 `docs/REPORT.md` 的 `REPORT from dsh` 区域。
+1. **当前状态（已恢复可用 / 待命）**：dsh 现已重新启用，等待新规划会话在 `docs/PLAN.md` 派发校验、门禁或批量脚本任务（如 Kit B 门禁扩展、性能/日志采集等）。
+2. **历史状态**：`S1`–`S5` 已全部归档；`S6`（`Scripts/tests/check_cyber_kit.py`）已由 Antigravity 代写完成；`edge-tts` 未装入全局 Python，重跑 `generate_tts_vo.py` 需指定 `--edge-tts`。
+3. **协作红线**：仅可编辑 `docs/REPORT.md` 的 `REPORT from dsh` 区域。

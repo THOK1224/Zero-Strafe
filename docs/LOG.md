@@ -130,3 +130,31 @@
   - 移动手腿动作流畅化（双序列归一化相位混合、状态 Crossfade、地速步频同步、躯干加减速微倾与 `IKRig_Lily` 腿/臂幅度核查）。
   - 轻量克制星尘弹道（冰蓝/浅青细曳光束 + 3–6 颗短寿微星点 + 命中微星花，兼容 `-NullRHI`）。
   - 动态持枪优化（`ControlRotation.Pitch` 上半身俯仰联动、Sprint/Hip/ADS 三态姿态与开火后坐回弹、左手护木 Two-Bone IK）。
+
+## 2026-12-27 — 接管 `S6` 赛博套件门禁脚本与完成 `A-POLISH-01`（动作流畅化 / 星尘弹道 / 射击对准 / 无敌模式）
+
+- **接管原 `S6` 赛博套件门禁校验脚本**：
+  - 新增 `Scripts/tests/check_cyber_kit.py`（Blender 5.3 headless，支持 `--kit-dir`）：按四层结构校验 8 个 Kit A FBX 存在性、干净场景、主网格命名与 `(0,0,0)` 变换、水平尺寸与 Z 轴对齐、分块 `UCX_` 闭合凸包合法性及三项专项净空（`WallArch` 门洞 `(0,0,2.0)` 与 `4.0×4.5 m` 通畅、`Catwalk` 踏面与两端贯通、`Ramp` `36.87°` 平滑斜面法线）、6 材质槽白名单、非空 UV、法线完整性与 `300–8,000` 三角面数。
+  - 验证：对 Codex 产出的 `RawAssets/Environments/CyberHub/KitA/` 实跑 `112/112 PASS`（退出码 `0`）；临时目录注入 19 项缺陷（残留灯光、Z 错位、非白名单材质、全零 UV、面数不足、缺 `UCX_`、反转法线、单盒封门洞、凹形 L 型 `UCX_`、锯齿坡道、缺失文件）负向测试 `19/19 FAIL` 全部命中（退出码 `1`）。
+- **完成 `A-POLISH-01` 动作、星尘弹道、动态持枪与无敌模式**：
+  - `Source/ZeroStrafe/ZeroStrafe.Build.cs`：新增 `"AnimationCore"` 私有依赖以调用 `AnimationCore::SolveTwoBoneIK`。
+  - `Source/ZeroStrafe/ZeroStrafeLilyAnimInstance.h/.cpp`：
+    - 移动动作流畅化：升级为 8 向 Jog / 4 向 ADS Walk 相邻双序列 SmoothStep 连续混合，以归一化步态相位 `LocomotionPhase ∈ [0, 1)` 与地速同步步频 `PlayRate = Clamp(GroundSpeed / RefSpeed, 0.65, 1.55)` 消除不同方向序列长度差异引发的跳帧；补充 `0–150 cm/s` 的 `Idle ↔ Move` 渐入、`Grounded / JumpStart / JumpFall / JumpLand / Dash / Dead` 姿态快照 Crossfade（`0.12–0.18s`）及局部加减速 Procedural Lean。
+    - 跑动正常持枪 + 射击/开镜实时对准：移除冲刺压低枪口扭转，跑动保持自然正常持枪并维持左手托护木；开火或右键瞄准时进入 `CombatAim`（停火后 `0.75s` 缓冲平滑退回），参考 UE5 Lyra/ALS 方案按相机准星世界目标点 `AimTargetWorld`（`>= 180 cm` 防贴墙折腕）求解真实枪管偏角，由 `上半身2`/`上半身1` 承担约 74% 水平转正、`腕_R`/`手首_R` 精对齐剩余夹角，同步叠加右臂后坐回退 Two-Bone IK 与左手护木 Two-Bone IK（`WeaponSocket` 局部 `(25.0, -1.5, 1.5) cm`，96% 臂长限幅），全程不改动 `Rifle` 组件相对变换。
+  - 新增 `Scripts/ue/setup_stardust_vfx_materials.py` 及 `/Game/ZeroStrafe/Materials/VFX/M_Stardust_Beam`、`M_Stardust_Star`（纯 UV 着色器 `Unlit + Additive` 双面材质，经 `-AllowCommandletRendering` 在 `PCD3D_SM6` 预编译并缓存至 DDC，修复首轮瞬态贴图叠加超细 0.6 px / 60 ms 过短与正前方视角退化导致的不可见问题）。
+  - 新增 `Source/ZeroStrafe/ZeroStrafeStardustTracer.h/.cpp`：固定对象池（12 条 `7.5 cm` 冰蓝光丝 + 36 颗四角微星芒，通过 `UPROPERTY` 与 `AddInstanceComponent` 强引用防 GC，空闲自动关闭 Tick），弹头 `0.045–0.07s` 抵靶并保留 `0.145s` 收细淡出尾迹，沿途散布 4–5 颗微星芒与命中微星花（爆头偏淡金）。
+  - `Source/ZeroStrafe/ZeroStrafeCharacter.h/.cpp` & `ZeroStrafeHUD.cpp`：新增 `G` 键 / `ToggleGodMode` 无敌模式开关（默认关闭，开启回满 100 血并免疫全部伤害）及 HUD `[GOD]` 状态与键位提示；每帧更新 `AimTargetWorld` 并按 `SM_HeroRifle` 枪管轴心 `Z=+4.9 cm` 发射星尘弹道。
+  - `Source/ZeroStrafe/ZeroStrafeArenaTests.cpp`：新增 `ZeroStrafe.Polish.AnimAndTracer` 自动化测试。
+- **验证结果**：
+  - `setup_stardust_vfx_materials.py -AllowCommandletRendering`（`Saved/Logs/BuildStardustMats.log`）退出码 `0`，两套材质在 `PCD3D_SM6` 编译通过且 0 报错。
+  - `build_and_check.ps1 -EngineRoot "G:\Workspace\UE_5.9"` 退出码 `0`（18.0s，0 警告）；`validate_data_tables.py` 54/54 `PASS`。
+  - UE NullRHI 自动化测试（`Saved/Logs/Polish04FullTest.log`）退出码 `0`：`ZeroStrafe.Arena.Playthrough`、`ZeroStrafe.Combat.Rules` 与 `ZeroStrafe.Polish.AnimAndTracer` 全部 `Success`（0 Error / 0 Warning），实测 `LeftHandIKAlpha=1.00 / GripDist=0.00 cm`、抬头 `+30°` 枪口 `Z: 0.042 → 0.523`、低头 `-25°` `Z: 0.042 → -0.338`、正常跑动 `CombatAim=0.03 / 足首D_L StrideSpan=68.7 cm`、`G` 键无敌开关免疫 50 伤害、射击 `CombatAim=0.99 / AimDot=1.000 / PeakRecoil=2.06 cm / ActiveBeams=2 / ActiveStars=17` 且停火后自动回收停 Tick。
+
+## 2026-12-27 — 审核归档 V0.3 赛博立体城寨（Step 1–4）并同步全量成果至远端
+
+- **审核归档 Codex `C-ENV-01` & V0.3 赛博立体城寨 Step 1–4**：
+  - **Step 1–2 模块资产**：新增 `Scripts/blender/build_cyber_kit_a.py` 与 `build_cyber_kit_b.py`，产出 `RawAssets/Environments/CyberHub/KitA/`（8 个 FBX、`cyber_kit_a.blend`、`preview_kit_a.png`，过 `check_cyber_kit.py` 112/112 PASS）与 `KitB/`（8 个 FBX：`CoreTower`、`SkyBridge_16m`、`ExtensionGate`、独立可开关 `LockScreen`、`Skyline_A/B`、`HoloBillboard`、`DataTerminal` 及 `cyber_kit_b.blend`）。
+  - **Step 3 关卡与预览**：新增 `Scripts/ue/import_cyber_kit.py`、`build_cyber_hub.py`、`preview_cyber_hub.py` 与 `RawAssets/Data/cyber_hub_s01.json`；在 `Content/ZeroStrafe/CyberHub/` 导入 16 模型、47 凸包与 6 套共享赛博材质（另导入本地被忽略的 50 条 VO），生成 `Content/ZeroStrafe/Maps/Lvl_CyberKit_Test.umap`（36 Actor）与 `Lvl_CyberHub_S01.umap`（240×240 m 三层枢纽、2045 Actor、5 个扩展口、2 块预留地、已构建 NavMesh）及 6 张 `1600×900` 离线预览图（`RawAssets/Environments/CyberHub/preview_*.png`）；保留原 `Lvl_MVPArena.umap` 与 `DefaultEngine.ini` 未变。
+  - **Step 4 轻大世界探索玩法**：新增 `Source/ZeroStrafe/ZeroStrafeHubManager.{h,cpp}` 与 `ZeroStrafeHubTests.cpp`，扩展 `ZeroStrafeWaveManager.{h,cpp}`、`ZeroStrafeCharacter.{h,cpp}`、`ZeroStrafeHUD.cpp` 与 `ZeroStrafe.Build.cs`（`NavigationSystem`），实现 3 据点信标、2 扇单向捷径门、4 处补给终端（回血/补弹/20s +25% 伤害 + 50 条 VO 播放）及三信标/直登停机坪双路线 Boss 战。
+  - **复核验证**：`build_and_check.ps1` 编译通过（8.4s）；`validate_data_tables.py` 54/54 `PASS`；核查 `Saved/Logs/CyberRegression.log` 确认全部 **6/6** UE 自动化测试 `Result={Success}`（`ZeroStrafe.Arena.Playthrough`、`ZeroStrafe.Combat.Rules`、`ZeroStrafe.Hub.Beacons`、`ZeroStrafe.Hub.KitWalk`、`ZeroStrafe.Hub.Summit`、`ZeroStrafe.Polish.AnimAndTracer`），`LogZeroStrafe: Error` 为 0。
+- **远端同步与分工恢复**：经合规审计确认无第三方版权资产泄漏后，将 `A-POLISH-01`、`S6` 及 V0.3 赛博城寨 Step 1–4 全量同步推送至 `origin/main`；同步恢复 **dsh 为可用待命状态**，准备由新会话接手开展细节优化规划。
